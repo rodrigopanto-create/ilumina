@@ -34,10 +34,11 @@ pub struct IluminaApp {
     canvas_screen_rect: Option<egui::Rect>,
     // Audio system
     audio: AudioManager,
-    // Image import state
+    // Image carousel state
     import_folder_path: String,
     show_import_dialog: bool,
     available_images: Vec<String>,
+    current_image_index: usize,
 }
 
 impl IluminaApp {
@@ -51,6 +52,34 @@ impl IluminaApp {
             800,
             600,
         ));
+
+        // Load available images from the imgs folder
+        let mut available_images = Vec::new();
+        if let Ok(images) = crate::image_loader::list_images_in_dir("imgs") {
+            available_images = images;
+        }
+
+        // Pick a random image to load initially (if available)
+        let mut canvas = canvas;
+        let current_image_index = if !available_images.is_empty() {
+            use std::collections::hash_map::RandomState;
+            use std::hash::{BuildHasher, Hasher};
+            let mut hasher = RandomState::new().build_hasher();
+            hasher.write_usize(std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as usize)
+                .unwrap_or(0));
+            let random_idx = (hasher.finish() as usize) % available_images.len();
+            
+            // Load the random image
+            if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&available_images[random_idx]) {
+                canvas.load_image(image_buffer);
+            }
+            
+            random_idx
+        } else {
+            0
+        };
 
         Self {
             canvas,
@@ -73,7 +102,8 @@ impl IluminaApp {
             audio: AudioManager::new(),
             import_folder_path: "imgs".to_string(),
             show_import_dialog: false,
-            available_images: Vec::new(),
+            available_images,
+            current_image_index,
         }
     }
 
@@ -341,6 +371,33 @@ impl IluminaApp {
                     }
                     
                     ui.label(format!("{} st.", self.history.size()));
+                    
+                    // Image Carousel Controls
+                    if !self.available_images.is_empty() {
+                        ui.separator();
+                        ui.label("🖼️ Carousel");
+                        
+                        // Previous button
+                        let prev_button = egui::Button::new("◀")
+                            .fill(egui::Color32::from_rgb(150, 150, 255))  // Light blue
+                            .min_size(egui::Vec2::new(50.0, 50.0));
+                        
+                        if ui.add(prev_button).clicked() {
+                            self.prev_carousel_image();
+                        }
+                        
+                        // Current image counter
+                        ui.label(format!("{}/{}", self.current_image_index + 1, self.available_images.len()));
+                        
+                        // Next button
+                        let next_button = egui::Button::new("▶")
+                            .fill(egui::Color32::from_rgb(150, 150, 255))  // Light blue
+                            .min_size(egui::Vec2::new(50.0, 50.0));
+                        
+                        if ui.add(next_button).clicked() {
+                            self.next_carousel_image();
+                        }
+                    }
                 });
             });
 
@@ -451,6 +508,39 @@ impl IluminaApp {
         } else {
             self.show_save_feedback = true;
             self.save_feedback_time = 1.0;
+        }
+    }
+
+    fn load_carousel_image(&mut self, index: usize) {
+        if index < self.available_images.len() {
+            if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&self.available_images[index]) {
+                self.canvas.load_image(image_buffer);
+                self.current_image_index = index;
+                self.history.push(HistoryEntry::new(
+                    self.canvas.snapshot(),
+                    800,
+                    600,
+                ));
+                self.audio.play(crate::audio::SoundEffect::ColorSelect);
+            }
+        }
+    }
+
+    fn next_carousel_image(&mut self) {
+        if !self.available_images.is_empty() {
+            let next_index = (self.current_image_index + 1) % self.available_images.len();
+            self.load_carousel_image(next_index);
+        }
+    }
+
+    fn prev_carousel_image(&mut self) {
+        if !self.available_images.is_empty() {
+            let prev_index = if self.current_image_index == 0 {
+                self.available_images.len() - 1
+            } else {
+                self.current_image_index - 1
+            };
+            self.load_carousel_image(prev_index);
         }
     }
 
