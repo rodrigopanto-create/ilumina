@@ -54,6 +54,30 @@ impl IluminaApp {
         self.palette[self.current_color % self.palette.len()]
     }
 
+    /// Sample the color at canvas coordinates (x, y).
+    fn sample_color_at(&self, canvas_x: i32, canvas_y: i32) -> Option<PaletteColor> {
+        if canvas_x < 0 || canvas_y < 0 {
+            return None;
+        }
+        let x = canvas_x as usize;
+        let y = canvas_y as usize;
+
+        // Get the RGBA bytes from canvas buffer
+        let buffer = self.canvas.buffer();
+        let (w, _h) = self.canvas.dimensions();
+
+        if x >= w || y >= (buffer.len() / (w * 4)) {
+            return None;
+        }
+
+        let index = (y * w + x) * 4;
+        if index + 3 >= buffer.len() {
+            return None;
+        }
+
+        Some(PaletteColor::new(buffer[index], buffer[index + 1], buffer[index + 2]))
+    }
+
     fn update_texture(&mut self, ctx: &egui::Context) {
         let (w, h) = self.canvas.dimensions();
         let buffer = self.canvas.buffer();
@@ -222,42 +246,96 @@ impl eframe::App for IluminaApp {
             }
         }
 
-        // Handle pointer input (drawing)
+        // Handle pointer input (drawing, bucket fill, picker)
         ctx.input(|input| {
             if let Some(pointer_pos) = input.pointer.latest_pos() {
                 // Check if pointer is over canvas area
                 // Canvas is in CentralPanel, roughly from (90, 70) to (1024, 768)
                 if pointer_pos.x > 90.0 && pointer_pos.y > 70.0 {
-                    if input.pointer.primary_down() {
-                        let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 934.0) as i32;
-                        let canvas_y = ((pointer_pos.y - 70.0) * 600.0 / 698.0) as i32;
+                    let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 934.0) as i32;
+                    let canvas_y = ((pointer_pos.y - 70.0) * 600.0 / 698.0) as i32;
 
-                        if canvas_x >= 0 && canvas_x < 800 && canvas_y >= 0 && canvas_y < 600 {
-                            let current_color = self.palette[self.current_color % self.palette.len()];
-                            
-                            match self.current_tool {
-                                Tool::Brush => {
+                    if canvas_x >= 0 && canvas_x < 800 && canvas_y >= 0 && canvas_y < 600 {
+                        match self.current_tool {
+                            // Brush: draw circles while dragging
+                            Tool::Brush => {
+                                if input.pointer.primary_down() {
+                                    let current_color = self.palette[self.current_color % self.palette.len()];
                                     self.canvas.draw_circle(canvas_x, canvas_y, current_color);
                                     self.last_draw_pos = Some((canvas_x, canvas_y));
+                                } else if self.last_draw_pos.is_some() {
+                                    // Save to history when release
+                                    self.history.push(HistoryEntry::new(
+                                        self.canvas.snapshot(),
+                                        800,
+                                        600,
+                                    ));
+                                    self.last_draw_pos = None;
                                 }
-                                Tool::Eraser => {
-                                    // Draw white circle to erase
+                            }
+
+                            // Eraser: draw white circles
+                            Tool::Eraser => {
+                                if input.pointer.primary_down() {
                                     let white = crate::palette::Palette::WHITE;
                                     self.canvas.draw_circle(canvas_x, canvas_y, white);
                                     self.last_draw_pos = Some((canvas_x, canvas_y));
+                                } else if self.last_draw_pos.is_some() {
+                                    self.history.push(HistoryEntry::new(
+                                        self.canvas.snapshot(),
+                                        800,
+                                        600,
+                                    ));
+                                    self.last_draw_pos = None;
                                 }
-                                _ => {}
                             }
-                        }
-                    } else {
-                        // Mouse released, save state to history
-                        if self.last_draw_pos.is_some() {
-                            self.history.push(HistoryEntry::new(
-                                self.canvas.snapshot(),
-                                800,
-                                600,
-                            ));
-                            self.last_draw_pos = None;
+
+                            // Bucket Fill: fill area on click
+                            Tool::Bucket => {
+                                if input.pointer.primary_clicked() {
+                                    let current_color = self.palette[self.current_color % self.palette.len()];
+                                    let (w, h) = self.canvas.dimensions();
+                                    
+                                    // Call flood_fill
+                                    crate::flood_fill::flood_fill(
+                                        self.canvas.buffer_mut(),
+                                        w,
+                                        h,
+                                        canvas_x,
+                                        canvas_y,
+                                        current_color,
+                                    );
+                                    
+                                    // Save to history
+                                    self.history.push(HistoryEntry::new(
+                                        self.canvas.snapshot(),
+                                        800,
+                                        600,
+                                    ));
+                                }
+                            }
+
+                            // Color Picker: sample color on click
+                            Tool::Picker => {
+                                if input.pointer.primary_clicked() {
+                                    // Get the pixel color at this position
+                                    if let Some(color) = self.sample_color_at(canvas_x, canvas_y) {
+                                        // Find closest color in palette and select it
+                                        let mut best_idx = 0;
+                                        let mut best_distance = f32::MAX;
+                                        
+                                        for (i, palette_color) in self.palette.iter().enumerate() {
+                                            let dist = color_distance(*palette_color, color);
+                                            if dist < best_distance {
+                                                best_distance = dist;
+                                                best_idx = i;
+                                            }
+                                        }
+                                        
+                                        self.current_color = best_idx;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -270,5 +348,13 @@ impl eframe::App for IluminaApp {
         // Request repaint to keep UI responsive
         ctx.request_repaint();
     }
+}
+
+/// Calculate Euclidean distance between two colors in RGB space.
+fn color_distance(c1: PaletteColor, c2: PaletteColor) -> f32 {
+    let dr = c1.r as f32 - c2.r as f32;
+    let dg = c1.g as f32 - c2.g as f32;
+    let db = c1.b as f32 - c2.b as f32;
+    (dr * dr + dg * dg + db * db).sqrt()
 }
 
