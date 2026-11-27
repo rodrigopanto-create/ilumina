@@ -182,13 +182,13 @@ impl IluminaApp {
                 let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("cursor")));
                 
                 // Draw outer white/light border for better visibility against any background
-                painter.circle_stroke(cursor_pos, screen_radius + 2.0, egui::Stroke::new(3.0, outline_color));
+                painter.circle_stroke(cursor_pos, screen_radius + 2.0, egui::Stroke::new(3.0_f32, outline_color));
                 
                 // Draw main circle with current color (filled with semi-transparency)
                 painter.circle_filled(cursor_pos, screen_radius, egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], 200));
                 
                 // Draw circle outline with current color
-                painter.circle_stroke(cursor_pos, screen_radius, egui::Stroke::new(2.5, cursor_color));
+                painter.circle_stroke(cursor_pos, screen_radius, egui::Stroke::new(2.5_f32, cursor_color));
                 
                 // Draw a larger center dot for reference (like a brush tip indicator)
                 painter.circle_filled(cursor_pos, 4.0_f32, outline_color);
