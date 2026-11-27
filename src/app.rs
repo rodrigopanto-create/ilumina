@@ -238,57 +238,63 @@ impl IluminaApp {
             .exact_width(90.0)
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.heading("🎨");
+                    ui.heading("C");
                     ui.separator();
                     
-                    for (i, color) in self.palette.iter().enumerate() {
-                        let is_selected = self.current_color == i;
-                        let rgba = color.to_rgba();
-                        let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
-                        
-                        let size = egui::Vec2::new(60.0, 60.0);
-                        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-                        
-                        // Calculate animation scale
-                        let scale = if let Some(selected_idx) = self.selected_color_idx {
-                            if selected_idx == i && self.color_select_time > 0.0 {
-                                // Ease-out scale: starts at 0.9, returns to 1.0
-                                let progress = 1.0 - (self.color_select_time / 0.15);  // normalize 0..1
-                                0.9 + (progress * 0.1)  // 0.9 -> 1.0
-                            } else {
-                                1.0
-                            }
-                        } else {
-                            1.0
-                        };
-                        
-                        // Draw color button with selection indicator
-                        let border_color = if is_selected {
-                            egui::Color32::WHITE
-                        } else {
-                            egui::Color32::GRAY
-                        };
-                        let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
-                        
-                        // Apply scale transform
-                        let center = rect.center();
-                        let scaled_rect = if scale != 1.0 {
-                            let scaled_size = rect.size() * scale;
-                            egui::Rect::from_center_size(center, scaled_size)
-                        } else {
-                            rect
-                        };
-                        
-                        ui.painter().rect_filled(scaled_rect, 4.0, color32);
-                        ui.painter().rect_stroke(scaled_rect, 4.0, egui::Stroke::new(border_width, border_color));
-                        
-                        if response.clicked() {
-                            self.current_color = i;
-                            self.selected_color_idx = Some(i);
-                            self.color_select_time = 0.15;  // 150ms animation
-                            self.audio.play(crate::audio::SoundEffect::ColorSelect);
-                        }
-                    }
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false; 2])
+                        .show(ui, |ui| {
+                            ui.vertical_centered(|ui| {
+                                for (i, color) in self.palette.iter().enumerate() {
+                                    let is_selected = self.current_color == i;
+                                    let rgba = color.to_rgba();
+                                    let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
+                                    
+                                    let size = egui::Vec2::new(45.0, 45.0);
+                                    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                                    
+                                    // Calculate animation scale
+                                    let scale = if let Some(selected_idx) = self.selected_color_idx {
+                                        if selected_idx == i && self.color_select_time > 0.0 {
+                                            // Ease-out scale: starts at 0.9, returns to 1.0
+                                            let progress = 1.0 - (self.color_select_time / 0.15);  // normalize 0..1
+                                            0.9 + (progress * 0.1)  // 0.9 -> 1.0
+                                        } else {
+                                            1.0
+                                        }
+                                    } else {
+                                        1.0
+                                    };
+                                    
+                                    // Draw color button with selection indicator
+                                    let border_color = if is_selected {
+                                        egui::Color32::WHITE
+                                    } else {
+                                        egui::Color32::GRAY
+                                    };
+                                    let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
+                                    
+                                    // Apply scale transform
+                                    let center = rect.center();
+                                    let scaled_rect = if scale != 1.0 {
+                                        let scaled_size = rect.size() * scale;
+                                        egui::Rect::from_center_size(center, scaled_size)
+                                    } else {
+                                        rect
+                                    };
+                                    
+                                    ui.painter().rect_filled(scaled_rect, 4.0, color32);
+                                    ui.painter().rect_stroke(scaled_rect, 4.0, egui::Stroke::new(border_width, border_color));
+                                    
+                                    if response.clicked() {
+                                        self.current_color = i;
+                                        self.selected_color_idx = Some(i);
+                                        self.color_select_time = 0.15;  // 150ms animation
+                                        self.audio.play(crate::audio::SoundEffect::ColorSelect);
+                                    }
+                                }
+                            });
+                        });
                 });
             });
 
@@ -300,7 +306,7 @@ impl IluminaApp {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     
                     // Drawing Tools
-                    ui.label("✏️ Tools");
+                    ui.label("TOOLS");
                     for tool in Tool::ALL {
                         let is_selected = self.current_tool == *tool;
                         let fill_color = if is_selected {
@@ -327,7 +333,7 @@ impl IluminaApp {
                     ui.separator();
                     
                     // History Actions
-                    ui.label("⏱️ History");
+                    ui.label("HISTORY");
                     
                     let can_undo = self.history.can_undo();
                     let undo_fill = if can_undo {
@@ -377,7 +383,7 @@ impl IluminaApp {
                     // Image Carousel Controls
                     if !self.available_images.is_empty() {
                         ui.separator();
-                        ui.label("🖼️ Carousel");
+                        ui.label("IMAGES");
                         
                         // Previous button
                         let prev_button = egui::Button::new("◀")
@@ -427,10 +433,9 @@ impl IluminaApp {
                         self.button_press_time = 0.1;
                         self.audio.play(crate::audio::SoundEffect::ToolChange);
                     }
-                    
                     // Save button
                     let save_button_id = "btn_save";
-                    let save_button = egui::Button::new("💾 SAVE")
+                    let save_button = egui::Button::new("SAVE")
                         .fill(egui::Color32::from_rgb(100, 200, 100))  // Green
                         .min_size(egui::Vec2::new(100.0, 60.0));
                     
@@ -443,7 +448,7 @@ impl IluminaApp {
                     
                     // Import button - opens folder picker
                     let import_button_id = "btn_import";
-                    let import_button = egui::Button::new("📁 IMPORT")
+                    let import_button = egui::Button::new("LOAD")
                         .fill(egui::Color32::from_rgb(100, 100, 255))  // Blue
                         .min_size(egui::Vec2::new(100.0, 60.0));
                     
@@ -552,7 +557,7 @@ impl IluminaApp {
             let popup_y = (screen_rect.height() - popup_height) / 2.0;
             
             let mut open = self.show_import_dialog;
-            egui::Window::new("📁 Import Image")
+            egui::Window::new("LOAD IMAGE")
                 .open(&mut open)
                 .movable(false)
                 .collapsible(false)
@@ -561,7 +566,7 @@ impl IluminaApp {
                 .fixed_size(egui::Vec2::new(popup_width, popup_height))
                 .show(ctx, |ui| {
                     ui.vertical(|ui| {
-                        ui.heading("Select an image to draw on:");
+                        ui.heading("Pick an image:");
                         ui.separator();
                         
                         // Show available images in a scrollable area
@@ -601,7 +606,7 @@ impl IluminaApp {
                         ui.separator();
                         
                         // Cancel button
-                        if ui.button("❌ Cancel")
+                        if ui.button("CANCEL")
                             .on_hover_text("Close without loading")
                             .clicked()
                         {

@@ -15,7 +15,6 @@ pub enum ImageError {
     InvalidPath,
     FileNotFound,
     InvalidFormat,
-    ScalingFailed,
     ConversionFailed,
 }
 
@@ -25,7 +24,6 @@ impl std::fmt::Display for ImageError {
             ImageError::InvalidPath => write!(f, "Invalid file path"),
             ImageError::FileNotFound => write!(f, "File not found"),
             ImageError::InvalidFormat => write!(f, "Invalid image format (must be JPEG or PNG)"),
-            ImageError::ScalingFailed => write!(f, "Failed to scale image"),
             ImageError::ConversionFailed => write!(f, "Failed to convert image to RGBA"),
         }
     }

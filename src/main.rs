@@ -17,7 +17,7 @@ fn main() -> Result<(), eframe::Error> {
     };
 
     eframe::run_native(
-        "🎨 Ilumina",
+        "Ilumina",
         options,
         Box::new(|_cc| {
             Box::new(IluminaApp::new())

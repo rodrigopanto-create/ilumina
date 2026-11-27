@@ -36,12 +36,13 @@ impl PaletteColor {
     }
 }
 
-/// Fixed palette of 10 vibrant, high-contrast colors.
+/// Compact palette with 16 vibrant, high-contrast colors for children.
 pub struct Palette;
 
 impl Palette {
     /// All colors in the palette.
     pub const COLORS: &'static [PaletteColor] = &[
+        // Primary bright colors (clean, no duplicates)
         PaletteColor::new(0xFF, 0x00, 0x00),  // Red
         PaletteColor::new(0xFF, 0xFF, 0x00),  // Yellow
         PaletteColor::new(0x00, 0x66, 0xFF),  // Blue
@@ -50,8 +51,14 @@ impl Palette {
         PaletteColor::new(0xFF, 0x99, 0x00),  // Orange
         PaletteColor::new(0x00, 0xFF, 0xFF),  // Cyan
         PaletteColor::new(0x99, 0x33, 0xFF),  // Purple
+        PaletteColor::new(0xFF, 0x33, 0x33),  // Light Red
+        PaletteColor::new(0xFF, 0xCC, 0x66),  // Light Orange
+        PaletteColor::new(0x66, 0xFF, 0x66),  // Light Green
+        PaletteColor::new(0x66, 0x99, 0xFF),  // Light Blue
+        PaletteColor::new(0xFF, 0x99, 0xFF),  // Light Pink
         PaletteColor::new(0x00, 0x00, 0x00),  // Black
         PaletteColor::new(0xFF, 0xFF, 0xFF),  // White
+        PaletteColor::new(0x99, 0x99, 0x99),  // Gray
     ];
 
     /// Get a color by index (loops around if out of range).
@@ -65,7 +72,7 @@ impl Palette {
     }
 
     /// Number of colors in the palette.
-    pub const COUNT: usize = 10;
+    pub const COUNT: usize = 16;
 
     /// White color constant.
     pub const WHITE: PaletteColor = PaletteColor::new(0xFF, 0xFF, 0xFF);

@@ -23,20 +23,20 @@ impl Tool {
     /// Get a human-readable name for the tool.
     pub fn name(self) -> &'static str {
         match self {
-            Tool::Brush => "🎨 Brush",
-            Tool::Eraser => "🧹 Eraser",
-            Tool::Bucket => "🪣 Bucket",
-            Tool::Picker => "🎯 Picker",
+            Tool::Brush => "Brush",
+            Tool::Eraser => "Eraser",
+            Tool::Bucket => "Bucket",
+            Tool::Picker => "Picker",
         }
     }
 
     /// Get emoji icon for the tool.
     pub fn emoji(self) -> &'static str {
         match self {
-            Tool::Brush => "🎨",
-            Tool::Eraser => "🧹",
-            Tool::Bucket => "🪣",
-            Tool::Picker => "🎯",
+            Tool::Brush => "1",
+            Tool::Eraser => "2",
+            Tool::Bucket => "3",
+            Tool::Picker => "4",
         }
     }
 }
@@ -58,8 +58,8 @@ mod tests {
 
     #[test]
     fn test_tool_names() {
-        assert_eq!(Tool::Brush.name(), "🎨 Brush");
-        assert_eq!(Tool::Eraser.name(), "🧹 Eraser");
+        assert_eq!(Tool::Brush.name(), "Brush");
+        assert_eq!(Tool::Eraser.name(), "Eraser");
     }
 
     #[test]
