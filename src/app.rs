@@ -113,85 +113,6 @@ impl IluminaApp {
     }
 
     fn draw_ui(&mut self, ctx: &egui::Context) {
-        // Top panel: Tools and Quick Actions
-        egui::TopBottomPanel::top("top_panel")
-            .exact_height(80.0)
-            .show(ctx, |ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = egui::Vec2::new(8.0, 8.0);
-                    
-                    // Title row
-                    ui.heading("🎨 Ilumina");
-                    
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
-                        
-                        // Drawing Tools
-                        ui.group(|ui| {
-                            ui.label("✏️ Tools:");
-                            for tool in Tool::ALL {
-                                let is_selected = self.current_tool == *tool;
-                                let fill_color = if is_selected {
-                                    egui::Color32::from_rgb(100, 150, 255)  // Light blue
-                                } else {
-                                    egui::Color32::from_rgb(100, 100, 100)  // Dark gray
-                                };
-                                
-                                let button = egui::Button::new(format!("{}", tool.emoji()))
-                                    .fill(fill_color)
-                                    .min_size(egui::Vec2::new(50.0, 50.0));
-                                
-                                if ui.add(button).clicked() {
-                                    self.current_tool = *tool;
-                                }
-                            }
-                        });
-                        
-                        // History Actions
-                        ui.group(|ui| {
-                            ui.label("⏱️ History:");
-                            
-                            let can_undo = self.history.can_undo();
-                            let undo_fill = if can_undo {
-                                egui::Color32::from_rgb(100, 200, 100)  // Green
-                            } else {
-                                egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
-                            };
-                            
-                            let undo_button = egui::Button::new("↶ Undo")
-                                .fill(undo_fill)
-                                .min_size(egui::Vec2::new(60.0, 50.0));
-                            
-                            if ui.add(undo_button).clicked() && can_undo {
-                                if let Some(entry) = self.history.undo() {
-                                    self.canvas.restore(entry.buffer().to_vec());
-                                }
-                            }
-                            
-                            let can_redo = self.history.can_redo();
-                            let redo_fill = if can_redo {
-                                egui::Color32::from_rgb(100, 200, 100)  // Green
-                            } else {
-                                egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
-                            };
-                            
-                            let redo_button = egui::Button::new("↷ Redo")
-                                .fill(redo_fill)
-                                .min_size(egui::Vec2::new(60.0, 50.0));
-                            
-                            if ui.add(redo_button).clicked() && can_redo {
-                                self.history.redo();
-                                if let Some(entry) = self.history.current() {
-                                    self.canvas.restore(entry.buffer().to_vec());
-                                }
-                            }
-                            
-                            ui.label(format!("{} states", self.history.size()));
-                        });
-                    });
-                });
-            });
-
         // Left panel: Color Palette
         egui::SidePanel::left("color_panel")
             .exact_width(90.0)
@@ -223,6 +144,76 @@ impl IluminaApp {
                             self.current_color = i;
                         }
                     }
+                });
+            });
+
+        // Right panel: Tools and History
+        egui::SidePanel::right("tools_panel")
+            .exact_width(100.0)
+            .show(ctx, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    
+                    // Drawing Tools
+                    ui.label("✏️ Tools");
+                    for tool in Tool::ALL {
+                        let is_selected = self.current_tool == *tool;
+                        let fill_color = if is_selected {
+                            egui::Color32::from_rgb(100, 150, 255)  // Light blue
+                        } else {
+                            egui::Color32::from_rgb(100, 100, 100)  // Dark gray
+                        };
+                        
+                        let button = egui::Button::new(format!("{}", tool.emoji()))
+                            .fill(fill_color)
+                            .min_size(egui::Vec2::new(50.0, 50.0));
+                        
+                        if ui.add(button).clicked() {
+                            self.current_tool = *tool;
+                        }
+                    }
+                    
+                    ui.separator();
+                    
+                    // History Actions
+                    ui.label("⏱️ History");
+                    
+                    let can_undo = self.history.can_undo();
+                    let undo_fill = if can_undo {
+                        egui::Color32::from_rgb(100, 200, 100)  // Green
+                    } else {
+                        egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
+                    };
+                    
+                    let undo_button = egui::Button::new("↶")
+                        .fill(undo_fill)
+                        .min_size(egui::Vec2::new(50.0, 50.0));
+                    
+                    if ui.add(undo_button).clicked() && can_undo {
+                        if let Some(entry) = self.history.undo() {
+                            self.canvas.restore(entry.buffer().to_vec());
+                        }
+                    }
+                    
+                    let can_redo = self.history.can_redo();
+                    let redo_fill = if can_redo {
+                        egui::Color32::from_rgb(100, 200, 100)  // Green
+                    } else {
+                        egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
+                    };
+                    
+                    let redo_button = egui::Button::new("↷")
+                        .fill(redo_fill)
+                        .min_size(egui::Vec2::new(50.0, 50.0));
+                    
+                    if ui.add(redo_button).clicked() && can_redo {
+                        self.history.redo();
+                        if let Some(entry) = self.history.current() {
+                            self.canvas.restore(entry.buffer().to_vec());
+                        }
+                    }
+                    
+                    ui.label(format!("{} st.", self.history.size()));
                 });
             });
 
@@ -350,10 +341,11 @@ impl eframe::App for IluminaApp {
         ctx.input(|input| {
             if let Some(pointer_pos) = input.pointer.latest_pos() {
                 // Check if pointer is over canvas area
-                // Canvas is in CentralPanel, roughly from (90, 80) to (1024, 698)
-                if pointer_pos.x > 90.0 && pointer_pos.y > 80.0 && pointer_pos.y < 698.0 {
-                    let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 934.0) as i32;
-                    let canvas_y = ((pointer_pos.y - 80.0) * 600.0 / 618.0) as i32;
+                // Canvas layout: Left panel (90), Canvas, Right panel (100), Bottom panel (70)
+                // Canvas region: (90, 0) to (924, 698)
+                if pointer_pos.x > 90.0 && pointer_pos.x < 924.0 && pointer_pos.y < 698.0 {
+                    let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 834.0) as i32;
+                    let canvas_y = (pointer_pos.y * 600.0 / 698.0) as i32;
 
                     if canvas_x >= 0 && canvas_x < 800 && canvas_y >= 0 && canvas_y < 600 {
                         match self.current_tool {
