@@ -67,8 +67,16 @@ pub fn load_and_scale_to_canvas(path: &str) -> ImageResult<Vec<u8>> {
     // Convert to RGBA8
     let rgba = scaled.to_rgba8();
     
-    // Convert to Vec<u8> in RGBA format
-    Ok(rgba.into_raw())
+    // Convert to Vec<u8> in RGBA format, ensuring all pixels have full opacity (alpha=255)
+    let raw = rgba.into_raw();
+    
+    // Ensure all alpha values are 255 (fully opaque)
+    let mut result = raw.clone();
+    for i in (3..result.len()).step_by(4) {
+        result[i] = 255; // Set alpha to fully opaque
+    }
+    
+    Ok(result)
 }
 
 /// List available images in a directory

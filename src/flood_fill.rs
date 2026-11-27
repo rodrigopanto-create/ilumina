@@ -8,7 +8,7 @@ use crate::palette::PaletteColor;
 use std::collections::VecDeque;
 
 /// Color difference tolerance (0-255 per channel).
-const TOLERANCE: u8 = 30;
+const TOLERANCE: u8 = 50;
 
 /// Maximum iterations to prevent infinite loops.
 const MAX_ITERATIONS: usize = 1_000_000;
