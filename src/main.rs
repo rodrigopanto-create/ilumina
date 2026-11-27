@@ -2,6 +2,7 @@ mod app;
 mod audio;
 mod canvas;
 mod history;
+mod image_loader;
 mod palette;
 mod tools;
 mod flood_fill;

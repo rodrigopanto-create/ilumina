@@ -131,6 +131,14 @@ impl Canvas {
         }
     }
 
+    /// Load an image as the canvas background.
+    /// The image buffer must be exactly width×height×4 bytes (RGBA).
+    pub fn load_image(&mut self, image_buffer: Vec<u8>) {
+        if image_buffer.len() == self.buffer.len() {
+            self.buffer = image_buffer;
+        }
+    }
+
     /// Create a snapshot of the current buffer for history.
     pub fn snapshot(&self) -> Vec<u8> {
         self.buffer.clone()

@@ -32,6 +32,10 @@ pub struct IluminaApp {
     cursor_over_canvas: bool,
     // Audio system
     audio: AudioManager,
+    // Image import state
+    import_folder_path: String,
+    show_import_dialog: bool,
+    available_images: Vec<String>,
 }
 
 impl IluminaApp {
@@ -64,6 +68,9 @@ impl IluminaApp {
             cursor_pos: None,
             cursor_over_canvas: false,
             audio: AudioManager::new(),
+            import_folder_path: "imgs".to_string(),
+            show_import_dialog: false,
+            available_images: Vec::new(),
         }
     }
 
@@ -360,6 +367,23 @@ impl IluminaApp {
                         self.button_press_time = 0.1;
                         self.audio.play(crate::audio::SoundEffect::Save);
                     }
+                    
+                    // Import button
+                    let import_button_id = "btn_import";
+                    let import_button = egui::Button::new("📁 IMPORT")
+                        .fill(egui::Color32::from_rgb(100, 100, 255))  // Blue
+                        .min_size(egui::Vec2::new(100.0, 60.0));
+                    
+                    if ui.add(import_button).clicked() {
+                        self.show_import_dialog = true;
+                        // Load available images
+                        if let Ok(images) = crate::image_loader::list_images_in_dir(&self.import_folder_path) {
+                            self.available_images = images;
+                        }
+                        self.pressed_button_id = Some(import_button_id.to_string());
+                        self.button_press_time = 0.1;
+                        self.audio.play(crate::audio::SoundEffect::ToolChange);
+                    }
                 });
             });
 
@@ -403,6 +427,78 @@ impl IluminaApp {
             self.save_feedback_time = 1.0;
         }
     }
+
+    fn draw_import_dialog(&mut self, ctx: &egui::Context) {
+        // Show import selection dialog
+        if self.show_import_dialog && !self.available_images.is_empty() {
+            let screen_rect = ctx.screen_rect();
+            let popup_width = 500.0;
+            let popup_height = 400.0;
+            let popup_x = (screen_rect.width() - popup_width) / 2.0;
+            let popup_y = (screen_rect.height() - popup_height) / 2.0;
+            
+            let mut open = self.show_import_dialog;
+            egui::Window::new("📁 Import Image")
+                .open(&mut open)
+                .movable(false)
+                .collapsible(false)
+                .resizable(false)
+                .fixed_pos(egui::Pos2::new(popup_x, popup_y))
+                .fixed_size(egui::Vec2::new(popup_width, popup_height))
+                .show(ctx, |ui| {
+                    ui.vertical(|ui| {
+                        ui.heading("Select an image to draw on:");
+                        ui.separator();
+                        
+                        // Show available images in a scrollable area
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false; 2])
+                            .show(ui, |ui| {
+                                for image_path in &self.available_images.clone() {
+                                    let filename = std::path::Path::new(image_path)
+                                        .file_name()
+                                        .and_then(|n| n.to_str())
+                                        .unwrap_or("Unknown");
+                                    
+                                    if ui.button(format!("🖼️  {}", filename))
+                                        .on_hover_text(image_path)
+                                        .clicked()
+                                    {
+                                        // Load the image
+                                        match crate::image_loader::load_and_scale_to_canvas(image_path) {
+                                            Ok(image_buffer) => {
+                                                self.canvas.load_image(image_buffer);
+                                                self.history.push(HistoryEntry::new(
+                                                    self.canvas.snapshot(),
+                                                    800,
+                                                    600,
+                                                ));
+                                                self.show_import_dialog = false;
+                                                self.audio.play(crate::audio::SoundEffect::ColorSelect);
+                                            }
+                                            Err(_e) => {
+                                                eprintln!("Failed to load image: {}", image_path);
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        
+                        ui.separator();
+                        
+                        // Cancel button
+                        if ui.button("❌ Cancel")
+                            .on_hover_text("Close without loading")
+                            .clicked()
+                        {
+                            self.show_import_dialog = false;
+                        }
+                    });
+                });
+            
+            self.show_import_dialog = open;
+        }
+    }
 }
 
 impl Default for IluminaApp {
@@ -436,6 +532,9 @@ impl eframe::App for IluminaApp {
 
         // Draw save feedback popup
         self.draw_save_feedback(ctx);
+
+        // Draw import dialog
+        self.draw_import_dialog(ctx);
 
         // Handle keyboard input for undo
         if ctx.input(|i| i.key_pressed(egui::Key::Z) && i.modifiers.ctrl) {
