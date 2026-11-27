@@ -1,12 +1,12 @@
 # 📋 Ilumina – Estado de Desarrollo
 
 **Proyecto**: Aplicación de dibujo nativa en Rust para niños (5+ años)  
-**Estado Actual**: Fase 4 Completada - Paleta de Colores Interactiva  
+**Estado Actual**: Fase 5 Completada - Herramientas Interactivas (Bucket Fill + Picker)  
 **Fecha**: 2024-11-27  
 
 ---
 
-## ✅ Completado (Fases 1-4)
+## ✅ Completado (Fases 1-5)
 
 ### Fase 1: Inicialización del Proyecto ✓
 - [x] Crear estructura base con `cargo init`
@@ -112,6 +112,24 @@
 - [ ] Integrar Picker tool (muestreo de color)
 - [ ] Mejorar experiencia visual (feedback de relleno)
 
+### Fase 5: Herramientas Interactivas (Bucket Fill + Picker) ✓
+- [x] Implementar Bucket Fill: detectar click en lienzo → llamar `flood_fill()`
+- [x] Integrar Picker tool: muestreo de color con color_distance()
+- [x] Visualización de herramienta activa (borde en top bar)
+- [x] Método sample_color_at() para leer píxeles del lienzo
+- [x] Función color_distance() usando distancia Euclidiana RGB
+- [x] Restructuración de pointer input handler para 4 tools
+- [x] Guardado automático en historial
+
+**Artifact**:
+- Bucket Fill funcionando (rellena áreas conexas con tolerancia)
+- Color Picker funcionando (muestrea y selecciona color más cercano)
+- Todas las 4 herramientas completamente integradas
+
+---
+
+## ⏳ Por Hacer (Fases 6-9)
+
 ### Fase 6: Historial Undo/Redo Completo
 - [x] Captura de snapshot al finalizar trazo (ya implementado)
 - [x] Botón "Deshacer" funcional (Ctrl+Z - ya funciona)
@@ -151,6 +169,8 @@ ilumina/
 ├── DELIVERY.md             ✓ Resumen de entrega
 ├── INDEX.md                ✓ Índice de navegación
 ├── agents.md               ✓ Plan de desarrollo (9 fases)
+├── PHASE4_SUMMARY.md       ✓ Resumen Fase 4
+├── PHASE5_SUMMARY.md       ✓ Resumen Fase 5
 ├── PROGRESS.md             ✓ Estado de desarrollo (este archivo)
 ├── .gitignore              ✓ Git configuration
 ├── src/
@@ -208,6 +228,12 @@ cargo run
 | Hito | Fecha | Estado |
 |------|-------|--------|
 | Fase 1: Proyecto inicializado | 2024-11-26 | ✅ |
+| Fase 2: Módulos de estado | 2024-11-26 | ✅ |
+| Fase 3: App interactiva base | 2024-11-26 | ✅ |
+| Fase 4: Paleta de colores UI | 2024-11-27 | ✅ |
+| Fase 5: Bucket Fill + Picker | 2024-11-27 | ✅ |
+| Fase 6: Undo/Redo completo | ⏳ | Siguiente |
+| Fases 7-9: Polish + distribución | ⏳ | Futuro |
 | Fase 2: Módulos de estado | 2024-11-26 | ✅ |
 | Fase 3: App interactiva base | 2024-11-26 | ✅ |
 | Fase 4: Paleta de colores UI | 2024-11-27 | ✅ |
