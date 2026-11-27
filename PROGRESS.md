@@ -182,11 +182,37 @@
 
 ## ⏳ Por Hacer (Fases 8-9)
 
-### Fase 8: Pulido y Efectos
-- [ ] Efectos visuales: animación de botones, cursor customizado
-- [ ] Efectos de sonido (opcional con `rodio`) al seleccionar color/herramienta
-- [ ] Mejorar tolerancia en flood fill (anti-halos)
-- [ ] Optimización de latencia (< 50 ms) - medir en hardware real
+### Fase 8: Pulido y Efectos ✅ (EN PROGRESO)
+- [x] Animaciones de botones: escala ease-out (0.9→1.0, 100ms)
+  - Aplicado a: Brush, Eraser, Bucket, Picker, Undo, Redo, Clear, Save
+  - Smooth interpolation basado en delta time
+  - Renderizado con egui Rect transforms
+  
+- [x] Animaciones de selección de color: escala ease-out (0.9→1.0, 150ms)
+  - Efecto visual de retroalimentación inmediata
+  - Timing independiente de animaciones de botones
+  
+- [ ] Cursor customizado
+  - Círculo semi-opaco que coincida con color y tamaño del pincel
+  - Actualización en tiempo real con movimiento del ratón
+  
+- [ ] Sombras de botones
+  - Efecto stroke en botones activos/presionados
+  - Mayor sensación de profundidad
+  
+- [ ] Efectos de sonido (opcional)
+  - Rodio crate (comentado, listo para activar)
+  - Sonidos para: selección de color, cambio de herramienta, guardar
+  
+- [ ] Optimización de latencia
+  - Target: < 50 ms entre input y visual feedback
+  - Profiling con release build
+  
+**Artifact**:
+- Animaciones suaves implementadas
+- Zero warnings, 21/21 tests pasando
+- Release binary: 12 MB
+- Interfaz más responsiva y atractiva para niños
 
 ### Fase 9: Validación y Distribución
 - [ ] Tests manuales de flujo completo
@@ -274,7 +300,8 @@ cargo run
 | Fase 5: Bucket Fill + Picker | 2024-11-27 | ✅ |
 | Fase 6: Undo/Redo completo | 2024-11-27 | ✅ |
 | Fase 7: UI Completa | 2024-11-27 | ✅ |
-| Fases 8-9: Polish + distribución | ⏳ | Siguiente |
+| Fase 8: Pulido y Efectos | 2024-11-27 | ⏳ (Animaciones ✅) |
+| Fases 9: Validación + distribución | ⏳ | Siguiente |
 
 ---
 
