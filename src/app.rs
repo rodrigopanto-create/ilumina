@@ -21,6 +21,11 @@ pub struct IluminaApp {
     show_save_feedback: bool,
     save_feedback_time: f32,
     outputs_dir_created: bool,
+    // Animation state
+    button_press_time: f32,
+    pressed_button_id: Option<String>,
+    color_select_time: f32,
+    selected_color_idx: Option<usize>,
 }
 
 impl IluminaApp {
@@ -46,6 +51,10 @@ impl IluminaApp {
             show_save_feedback: false,
             save_feedback_time: 0.0,
             outputs_dir_created: false,
+            button_press_time: 0.0,
+            pressed_button_id: None,
+            color_select_time: 0.0,
+            selected_color_idx: None,
         }
     }
 
@@ -83,6 +92,24 @@ impl IluminaApp {
         let buffer = self.canvas.buffer();
         let color_image = ColorImage::from_rgba_unmultiplied([w, h], buffer);
         self.texture = Some(ctx.load_texture("canvas", color_image, Default::default()));
+    }
+
+    fn update_animations(&mut self, dt: f32) {
+        // Update button press animation
+        if self.button_press_time > 0.0 {
+            self.button_press_time -= dt;
+            if self.button_press_time <= 0.0 {
+                self.pressed_button_id = None;
+            }
+        }
+        
+        // Update color select animation
+        if self.color_select_time > 0.0 {
+            self.color_select_time -= dt;
+            if self.color_select_time <= 0.0 {
+                self.selected_color_idx = None;
+            }
+        }
     }
 
     fn draw_save_feedback(&self, ctx: &egui::Context) {
@@ -129,6 +156,19 @@ impl IluminaApp {
                         let size = egui::Vec2::new(60.0, 60.0);
                         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
                         
+                        // Calculate animation scale
+                        let scale = if let Some(selected_idx) = self.selected_color_idx {
+                            if selected_idx == i && self.color_select_time > 0.0 {
+                                // Ease-out scale: starts at 0.9, returns to 1.0
+                                let progress = 1.0 - (self.color_select_time / 0.15);  // normalize 0..1
+                                0.9 + (progress * 0.1)  // 0.9 -> 1.0
+                            } else {
+                                1.0
+                            }
+                        } else {
+                            1.0
+                        };
+                        
                         // Draw color button with selection indicator
                         let border_color = if is_selected {
                             egui::Color32::WHITE
@@ -137,11 +177,22 @@ impl IluminaApp {
                         };
                         let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
                         
-                        ui.painter().rect_filled(rect, 4.0, color32);
-                        ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(border_width, border_color));
+                        // Apply scale transform
+                        let center = rect.center();
+                        let scaled_rect = if scale != 1.0 {
+                            let scaled_size = rect.size() * scale;
+                            egui::Rect::from_center_size(center, scaled_size)
+                        } else {
+                            rect
+                        };
+                        
+                        ui.painter().rect_filled(scaled_rect, 4.0, color32);
+                        ui.painter().rect_stroke(scaled_rect, 4.0, egui::Stroke::new(border_width, border_color));
                         
                         if response.clicked() {
                             self.current_color = i;
+                            self.selected_color_idx = Some(i);
+                            self.color_select_time = 0.15;  // 150ms animation
                         }
                     }
                 });
@@ -164,12 +215,17 @@ impl IluminaApp {
                             egui::Color32::from_rgb(100, 100, 100)  // Dark gray
                         };
                         
+                        let button_id = format!("tool_{:?}", tool);
+                        
                         let button = egui::Button::new(format!("{}", tool.emoji()))
                             .fill(fill_color)
                             .min_size(egui::Vec2::new(50.0, 50.0));
                         
-                        if ui.add(button).clicked() {
+                        let response = ui.add(button);
+                        if response.clicked() {
                             self.current_tool = *tool;
+                            self.pressed_button_id = Some(button_id);
+                            self.button_press_time = 0.1;
                         }
                     }
                     
@@ -185,6 +241,7 @@ impl IluminaApp {
                         egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
                     };
                     
+                    let undo_button_id = "btn_undo";
                     let undo_button = egui::Button::new("↶")
                         .fill(undo_fill)
                         .min_size(egui::Vec2::new(50.0, 50.0));
@@ -193,6 +250,8 @@ impl IluminaApp {
                         if let Some(entry) = self.history.undo() {
                             self.canvas.restore(entry.buffer().to_vec());
                         }
+                        self.pressed_button_id = Some(undo_button_id.to_string());
+                        self.button_press_time = 0.1;
                     }
                     
                     let can_redo = self.history.can_redo();
@@ -202,6 +261,7 @@ impl IluminaApp {
                         egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
                     };
                     
+                    let redo_button_id = "btn_redo";
                     let redo_button = egui::Button::new("↷")
                         .fill(redo_fill)
                         .min_size(egui::Vec2::new(50.0, 50.0));
@@ -211,6 +271,8 @@ impl IluminaApp {
                         if let Some(entry) = self.history.current() {
                             self.canvas.restore(entry.buffer().to_vec());
                         }
+                        self.pressed_button_id = Some(redo_button_id.to_string());
+                        self.button_press_time = 0.1;
                     }
                     
                     ui.label(format!("{} st.", self.history.size()));
@@ -225,6 +287,7 @@ impl IluminaApp {
                     ui.spacing_mut().item_spacing.x = 15.0;
                     
                     // Clear button (New Sheet)
+                    let clear_button_id = "btn_clear";
                     let clear_button = egui::Button::new("🗑️ CLEAR")
                         .fill(egui::Color32::from_rgb(255, 100, 100))  // Red
                         .min_size(egui::Vec2::new(100.0, 60.0));
@@ -236,15 +299,20 @@ impl IluminaApp {
                             800,
                             600,
                         ));
+                        self.pressed_button_id = Some(clear_button_id.to_string());
+                        self.button_press_time = 0.1;
                     }
                     
                     // Save button
+                    let save_button_id = "btn_save";
                     let save_button = egui::Button::new("💾 SAVE")
                         .fill(egui::Color32::from_rgb(100, 200, 100))  // Green
                         .min_size(egui::Vec2::new(100.0, 60.0));
                     
                     if ui.add(save_button).clicked() {
                         self.save_drawing();
+                        self.pressed_button_id = Some(save_button_id.to_string());
+                        self.button_press_time = 0.1;
                     }
                 });
             });
@@ -299,6 +367,11 @@ impl Default for IluminaApp {
 
 impl eframe::App for IluminaApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let dt = ctx.input(|i| i.unstable_dt).min(0.016); // ~60 FPS
+        
+        // Update animations
+        self.update_animations(dt);
+        
         // Update texture if needed
         if self.texture.is_none() {
             self.update_texture(ctx);
@@ -306,7 +379,7 @@ impl eframe::App for IluminaApp {
 
         // Handle save feedback timer
         if self.show_save_feedback {
-            self.save_feedback_time -= ctx.input(|i| i.unstable_dt).min(0.016); // ~60 FPS
+            self.save_feedback_time -= dt;
             if self.save_feedback_time <= 0.0 {
                 self.show_save_feedback = false;
             }
