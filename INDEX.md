@@ -73,6 +73,30 @@ Este índice te ayuda a navegar toda la documentación del proyecto.
   - Métricas finales
   - Hoja de ruta
 
+### 📋 Resúmenes de Fases
+
+Cada fase completada tiene su propia documentación detallada:
+
+- **[PHASE4_SUMMARY.md](PHASE4_SUMMARY.md)** (11 KB)
+  - Fase 4: Paleta de Colores Interactiva
+  - TopPanel, SidePanel, CentralPanel layout
+  - 10 colores con feedback visual
+  
+- **[PHASE5_SUMMARY.md](PHASE5_SUMMARY.md)** (10 KB)
+  - Fase 5: Herramientas Interactivas
+  - Bucket Fill + Color Picker
+  - Flood fill con tolerancia RGB
+  
+- **[PHASE6_SUMMARY.md](PHASE6_SUMMARY.md)** (inferred)
+  - Fase 6: Undo/Redo Pulido
+  - Keyboard shortcuts (Ctrl+Z / Ctrl+Shift+Z)
+  - Visual feedback de historial
+  
+- **[PHASE7_SUMMARY.md](PHASE7_SUMMARY.md)** (10 KB)
+  - Fase 7: Controles Principales (UI Completa)
+  - TopPanel reorganizado, BottomPanel nuevo
+  - Paleta mejorada (70×70), popup confirmación guardado
+
 ### 📑 Este Archivo
 - **[INDEX.md](INDEX.md)** (este)
   - Navegación por documentación
@@ -111,11 +135,11 @@ Este índice te ayuda a navegar toda la documentación del proyecto.
 | 1: Inicialización | ✅ Completada | [agents.md](agents.md#fase-1-inicializaci%C3%B3n-del-proyecto) |
 | 2: Modelo de Estado | ✅ Completada | [agents.md](agents.md#fase-2-modelo-de-estado-del-lienzo) |
 | 3: Lienzo Interactivo | ✅ Completada | [agents.md](agents.md#fase-3-lienzo-interactivo-base) |
-| 4: Paleta de Colores | ⏳ Próxima | [agents.md](agents.md#fase-4-paleta-de-colores-ui) |
-| 5: Herramientas | ⏳ Planeada | [agents.md](agents.md#fase-5-herramientas-pincel-goma-cubeta) |
-| 6: Undo/Redo | ⏳ Planeada | [agents.md](agents.md#fase-6-historial-undoredo) |
-| 7: UI Completa | ⏳ Planeada | [agents.md](agents.md#fase-7-controles-principales-ui-completa) |
-| 8: Pulido | ⏳ Planeada | [agents.md](agents.md#fase-8-pulido-y-efectos) |
+| 4: Paleta de Colores | ✅ Completada | [PHASE4_SUMMARY.md](PHASE4_SUMMARY.md) |
+| 5: Herramientas | ✅ Completada | [PHASE5_SUMMARY.md](PHASE5_SUMMARY.md) |
+| 6: Undo/Redo | ✅ Completada | [agents.md](agents.md#fase-6-historial-undoredo) |
+| 7: UI Completa | ✅ Completada | [PHASE7_SUMMARY.md](PHASE7_SUMMARY.md) |
+| 8: Pulido | ⏳ Próxima | [agents.md](agents.md#fase-8-pulido-y-efectos) |
 | 9: Distribución | ⏳ Planeada | [agents.md](agents.md#fase-9-validaci%C3%B3n-y-documentaci%C3%B3n) |
 
 ---

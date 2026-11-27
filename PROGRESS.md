@@ -1,12 +1,12 @@
 # 📋 Ilumina – Estado de Desarrollo
 
 **Proyecto**: Aplicación de dibujo nativa en Rust para niños (5+ años)  
-**Estado Actual**: Fase 5 Completada - Herramientas Interactivas (Bucket Fill + Picker)  
+**Estado Actual**: Fase 6 Completada - Undo/Redo Pulido  
 **Fecha**: 2024-11-27  
 
 ---
 
-## ✅ Completado (Fases 1-5)
+## ✅ Completado (Fases 1-6)
 
 ### Fase 1: Inicialización del Proyecto ✓
 - [x] Crear estructura base con `cargo init`
@@ -128,20 +128,22 @@
 
 ---
 
-## ⏳ Por Hacer (Fases 6-9)
-
-### Fase 6: Historial Undo/Redo Completo
+### Fase 6: Historial Undo/Redo Completo ✓
 - [x] Captura de snapshot al finalizar trazo (ya implementado)
 - [x] Botón "Deshacer" funcional (Ctrl+Z - ya funciona)
-- [ ] Botón "Rehacer" (Ctrl+Shift+Z)
-- [ ] Visualización clara de disponibilidad (habilitado/deshabilitado)
+- [x] Botón "Rehacer" (Ctrl+Shift+Z) completamente funcional ✨ NUEVO
+- [x] Visualización clara de disponibilidad (botones gris claro/oscuro)
+- [x] Indicador de snapshots: "History: N states" label
+- [x] Métodos públicos en UndoStack: size(), current()
 
-### Fase 7: Controles Principales (UI Completa)
-- [x] Layout optimizado: Herramientas (arriba) | Colores (izq) | Canvas (centro)
-- [x] Barra superior con acciones: Herramientas, Deshacer, Limpiar, Guardar
-- [x] Validación de clicks en área de lienzo (mapeado de coordenadas)
-- [x] Generación de PNG con timestamp
-- [ ] Crear carpeta `outputs/` automáticamente (ya hecho)
+**Artifact**:
+- Undo/Redo completamente pulido
+- Botones deshabilitados visualmente (gris oscuro)
+- Indicador de tamaño de historial en tiempo real
+
+---
+
+## ⏳ Por Hacer (Fases 7-9)
 
 ### Fase 8: Pulido y Efectos
 - [ ] Efectos visuales: animación de botones, cursor customizado
@@ -232,14 +234,9 @@ cargo run
 | Fase 3: App interactiva base | 2024-11-26 | ✅ |
 | Fase 4: Paleta de colores UI | 2024-11-27 | ✅ |
 | Fase 5: Bucket Fill + Picker | 2024-11-27 | ✅ |
-| Fase 6: Undo/Redo completo | ⏳ | Siguiente |
-| Fases 7-9: Polish + distribución | ⏳ | Futuro |
-| Fase 2: Módulos de estado | 2024-11-26 | ✅ |
-| Fase 3: App interactiva base | 2024-11-26 | ✅ |
-| Fase 4: Paleta de colores UI | 2024-11-27 | ✅ |
-| Fase 5: Bucket fill funcional | ⏳ | Siguiente |
-| Fase 6: Undo/Redo completo | ⏳ | Después |
-| Fases 7-9: Polish + distribución | ⏳ | Futuro |
+| Fase 6: Undo/Redo completo | 2024-11-27 | ✅ |
+| Fase 7: UI Completa | 2024-11-27 | ✅ |
+| Fases 8-9: Polish + distribución | ⏳ | Siguiente |
 
 ---
 

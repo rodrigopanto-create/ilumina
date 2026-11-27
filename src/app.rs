@@ -85,76 +85,110 @@ impl IluminaApp {
         self.texture = Some(ctx.load_texture("canvas", color_image, Default::default()));
     }
 
+    fn draw_save_feedback(&self, ctx: &egui::Context) {
+        // Show save confirmation popup
+        if self.show_save_feedback {
+            let screen_rect = ctx.screen_rect();
+            let popup_width = 300.0;
+            let popup_height = 100.0;
+            let popup_x = (screen_rect.width() - popup_width) / 2.0;
+            let popup_y = (screen_rect.height() - popup_height) / 2.0;
+            
+            egui::Window::new("Save Confirmation")
+                .open(&mut true)
+                .movable(false)
+                .collapsible(false)
+                .resizable(false)
+                .fixed_pos(egui::Pos2::new(popup_x, popup_y))
+                .fixed_size(egui::Vec2::new(popup_width, popup_height))
+                .show(ctx, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(10.0);
+                        ui.heading("✓ Saved!");
+                        ui.label("Your drawing was saved successfully");
+                        ui.add_space(5.0);
+                    });
+                });
+        }
+    }
+
     fn draw_ui(&mut self, ctx: &egui::Context) {
-        // Top panel: Tools and Actions
+        // Top panel: Tools and Quick Actions
         egui::TopBottomPanel::top("top_panel")
-            .exact_height(70.0)
+            .exact_height(80.0)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing = egui::Vec2::new(8.0, 8.0);
+                    
+                    // Title row
                     ui.heading("🎨 Ilumina");
                     
-                    ui.separator();
-                    
-                    // Tools
-                    for tool in Tool::ALL {
-                        let is_selected = self.current_tool == *tool;
-                        let button = if is_selected {
-                            egui::Button::new(format!("{}", tool.emoji())).fill(egui::Color32::from_rgb(100, 150, 255))
-                        } else {
-                            egui::Button::new(format!("{}", tool.emoji()))
-                        };
-                        if ui.add_sized([50.0, 50.0], button).clicked() {
-                            self.current_tool = *tool;
-                        }
-                    }
-                    
-                    ui.separator();
-                    
-                    // Actions
-                    // Undo button
-                    let can_undo = self.history.can_undo();
-                    let undo_button = if can_undo {
-                        egui::Button::new("↶ Undo").fill(egui::Color32::from_rgb(200, 200, 200))
-                    } else {
-                        egui::Button::new("↶ Undo").fill(egui::Color32::from_rgb(80, 80, 80))
-                    };
-                    
-                    if ui.add_sized([80.0, 50.0], undo_button).clicked() && can_undo {
-                        if let Some(entry) = self.history.undo() {
-                            self.canvas.restore(entry.buffer().to_vec());
-                        }
-                    }
-                    
-                    // Redo button (new)
-                    let can_redo = self.history.can_redo();
-                    let redo_button = if can_redo {
-                        egui::Button::new("↷ Redo").fill(egui::Color32::from_rgb(200, 200, 200))
-                    } else {
-                        egui::Button::new("↷ Redo").fill(egui::Color32::from_rgb(80, 80, 80))
-                    };
-                    
-                    if ui.add_sized([80.0, 50.0], redo_button).clicked() && can_redo {
-                        self.history.redo();
-                        if let Some(entry) = self.history.current() {
-                            self.canvas.restore(entry.buffer().to_vec());
-                        }
-                    }
-                    
-                    // History indicator
-                    ui.label(format!("History: {} states", self.history.size()));
-                    
-                    if ui.button("🗑️ Clear").clicked() {
-                        self.canvas.clear();
-                        self.history.push(HistoryEntry::new(
-                            self.canvas.snapshot(),
-                            800,
-                            600,
-                        ));
-                    }
-                    if ui.button("💾 Save").clicked() {
-                        self.save_drawing();
-                    }
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 10.0;
+                        
+                        // Drawing Tools
+                        ui.group(|ui| {
+                            ui.label("✏️ Tools:");
+                            for tool in Tool::ALL {
+                                let is_selected = self.current_tool == *tool;
+                                let fill_color = if is_selected {
+                                    egui::Color32::from_rgb(100, 150, 255)  // Light blue
+                                } else {
+                                    egui::Color32::from_rgb(100, 100, 100)  // Dark gray
+                                };
+                                
+                                let button = egui::Button::new(format!("{}", tool.emoji()))
+                                    .fill(fill_color)
+                                    .min_size(egui::Vec2::new(50.0, 50.0));
+                                
+                                if ui.add(button).clicked() {
+                                    self.current_tool = *tool;
+                                }
+                            }
+                        });
+                        
+                        // History Actions
+                        ui.group(|ui| {
+                            ui.label("⏱️ History:");
+                            
+                            let can_undo = self.history.can_undo();
+                            let undo_fill = if can_undo {
+                                egui::Color32::from_rgb(100, 200, 100)  // Green
+                            } else {
+                                egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
+                            };
+                            
+                            let undo_button = egui::Button::new("↶ Undo")
+                                .fill(undo_fill)
+                                .min_size(egui::Vec2::new(60.0, 50.0));
+                            
+                            if ui.add(undo_button).clicked() && can_undo {
+                                if let Some(entry) = self.history.undo() {
+                                    self.canvas.restore(entry.buffer().to_vec());
+                                }
+                            }
+                            
+                            let can_redo = self.history.can_redo();
+                            let redo_fill = if can_redo {
+                                egui::Color32::from_rgb(100, 200, 100)  // Green
+                            } else {
+                                egui::Color32::from_rgb(80, 80, 80)  // Dark gray (disabled)
+                            };
+                            
+                            let redo_button = egui::Button::new("↷ Redo")
+                                .fill(redo_fill)
+                                .min_size(egui::Vec2::new(60.0, 50.0));
+                            
+                            if ui.add(redo_button).clicked() && can_redo {
+                                self.history.redo();
+                                if let Some(entry) = self.history.current() {
+                                    self.canvas.restore(entry.buffer().to_vec());
+                                }
+                            }
+                            
+                            ui.label(format!("{} states", self.history.size()));
+                        });
+                    });
                 });
             });
 
@@ -171,23 +205,55 @@ impl IluminaApp {
                         let rgba = color.to_rgba();
                         let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
                         
-                        let size = egui::Vec2::new(60.0, 60.0);
+                        let size = egui::Vec2::new(70.0, 70.0);
                         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
                         
-                        // Draw color button
+                        // Draw color button with selection indicator
                         let border_color = if is_selected {
                             egui::Color32::WHITE
                         } else {
                             egui::Color32::GRAY
                         };
-                        let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
+                        let border_width = if is_selected { 5.0_f32 } else { 2.0_f32 };
                         
-                        ui.painter().rect_filled(rect, 2.0, color32);
-                        ui.painter().rect_stroke(rect, 2.0, egui::Stroke::new(border_width, border_color));
+                        ui.painter().rect_filled(rect, 4.0, color32);
+                        ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(border_width, border_color));
                         
                         if response.clicked() {
                             self.current_color = i;
                         }
+                    }
+                });
+            });
+
+        // Bottom panel: Main Actions
+        egui::TopBottomPanel::bottom("bottom_panel")
+            .exact_height(70.0)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.spacing_mut().item_spacing.x = 15.0;
+                    
+                    // Clear button (New Sheet)
+                    let clear_button = egui::Button::new("🗑️ CLEAR")
+                        .fill(egui::Color32::from_rgb(255, 100, 100))  // Red
+                        .min_size(egui::Vec2::new(100.0, 60.0));
+                    
+                    if ui.add(clear_button).clicked() {
+                        self.canvas.clear();
+                        self.history.push(HistoryEntry::new(
+                            self.canvas.snapshot(),
+                            800,
+                            600,
+                        ));
+                    }
+                    
+                    // Save button
+                    let save_button = egui::Button::new("💾 SAVE")
+                        .fill(egui::Color32::from_rgb(100, 200, 100))  // Green
+                        .min_size(egui::Vec2::new(100.0, 60.0));
+                    
+                    if ui.add(save_button).clicked() {
+                        self.save_drawing();
                     }
                 });
             });
@@ -258,12 +324,8 @@ impl eframe::App for IluminaApp {
         // Draw UI
         self.draw_ui(ctx);
 
-        // Show save feedback
-        if self.show_save_feedback {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                ui.colored_label(egui::Color32::GREEN, "✓ Drawing saved!");
-            });
-        }
+        // Draw save feedback popup
+        self.draw_save_feedback(ctx);
 
         // Handle keyboard input for undo
         if ctx.input(|i| i.key_pressed(egui::Key::Z) && i.modifiers.ctrl) {
@@ -288,10 +350,10 @@ impl eframe::App for IluminaApp {
         ctx.input(|input| {
             if let Some(pointer_pos) = input.pointer.latest_pos() {
                 // Check if pointer is over canvas area
-                // Canvas is in CentralPanel, roughly from (90, 70) to (1024, 768)
-                if pointer_pos.x > 90.0 && pointer_pos.y > 70.0 {
+                // Canvas is in CentralPanel, roughly from (90, 80) to (1024, 698)
+                if pointer_pos.x > 90.0 && pointer_pos.y > 80.0 && pointer_pos.y < 698.0 {
                     let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 934.0) as i32;
-                    let canvas_y = ((pointer_pos.y - 70.0) * 600.0 / 698.0) as i32;
+                    let canvas_y = ((pointer_pos.y - 80.0) * 600.0 / 618.0) as i32;
 
                     if canvas_x >= 0 && canvas_x < 800 && canvas_y >= 0 && canvas_y < 600 {
                         match self.current_tool {
