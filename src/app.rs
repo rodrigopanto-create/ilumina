@@ -205,7 +205,7 @@ impl IluminaApp {
                         let rgba = color.to_rgba();
                         let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
                         
-                        let size = egui::Vec2::new(70.0, 70.0);
+                        let size = egui::Vec2::new(60.0, 60.0);
                         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
                         
                         // Draw color button with selection indicator
@@ -214,7 +214,7 @@ impl IluminaApp {
                         } else {
                             egui::Color32::GRAY
                         };
-                        let border_width = if is_selected { 5.0_f32 } else { 2.0_f32 };
+                        let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
                         
                         ui.painter().rect_filled(rect, 4.0, color32);
                         ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(border_width, border_color));
