@@ -61,7 +61,7 @@ pub fn load_and_scale_to_canvas(path: &str) -> ImageResult<Vec<u8>> {
     let scaled = image.resize_exact(
         CANVAS_WIDTH,
         CANVAS_HEIGHT,
-        image::imageops::FilterType::Lanczos3,
+        image::imageops::FilterType::CatmullRom,
     );
 
     // Convert to RGBA8

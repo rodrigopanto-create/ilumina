@@ -169,19 +169,30 @@ impl IluminaApp {
                 let brush_radius = self.canvas.brush_radius() as f32;
                 let screen_radius = brush_radius * scale_x.max(scale_y);
                 
-                // Draw semi-opaque circle at cursor position
+                // Get current color
                 let current_color = self.palette[self.current_color % self.palette.len()];
                 let rgba = current_color.to_rgba();
                 
-                // Semi-transparent version (50% opacity)
-                let cursor_color = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], 128);
+                // Fully opaque cursor color (more visible)
+                let cursor_color = egui::Color32::from_rgb(rgba[0], rgba[1], rgba[2]);
                 
-                // Draw circle outline with semi-opaque stroke
+                // Semi-transparent outline color (white/light border for visibility)
+                let outline_color = egui::Color32::WHITE;
+                
                 let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("cursor")));
-                painter.circle_stroke(cursor_pos, screen_radius, egui::Stroke::new(2.0_f32, cursor_color));
                 
-                // Draw a small center dot for reference
-                painter.circle_filled(cursor_pos, 2.0_f32, cursor_color);
+                // Draw outer white/light border for better visibility against any background
+                painter.circle_stroke(cursor_pos, screen_radius + 2.0, egui::Stroke::new(3.0, outline_color));
+                
+                // Draw main circle with current color (filled with semi-transparency)
+                painter.circle_filled(cursor_pos, screen_radius, egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], 200));
+                
+                // Draw circle outline with current color
+                painter.circle_stroke(cursor_pos, screen_radius, egui::Stroke::new(2.5, cursor_color));
+                
+                // Draw a larger center dot for reference (like a brush tip indicator)
+                painter.circle_filled(cursor_pos, 4.0_f32, outline_color);
+                painter.circle_filled(cursor_pos, 2.5_f32, cursor_color);
             }
         }
     }
