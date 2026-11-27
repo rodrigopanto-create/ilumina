@@ -192,9 +192,12 @@
   - Efecto visual de retroalimentación inmediata
   - Timing independiente de animaciones de botones
   
-- [ ] Cursor customizado
-  - Círculo semi-opaco que coincida con color y tamaño del pincel
+- [x] Cursor customizado
+  - Círculo semi-opaco (50% opacity) que coincide con color y tamaño del pincel
+  - Centro dot marcando punto de click exacto
   - Actualización en tiempo real con movimiento del ratón
+  - Solo visible cuando se pasa sobre el lienzo
+  - Coordenadas mapeadas: 834×698 (pantalla) → 800×600 (canvas)
   
 - [ ] Sombras de botones
   - Efecto stroke en botones activos/presionados
@@ -209,10 +212,12 @@
   - Profiling con release build
   
 **Artifact**:
-- Animaciones suaves implementadas
+- Animaciones suaves implementadas ✅
+- Cursor customizado implementado ✅
 - Zero warnings, 21/21 tests pasando
 - Release binary: 12 MB
 - Interfaz más responsiva y atractiva para niños
+- Feedback visual mejorado para precisión de dibujo
 
 ### Fase 9: Validación y Distribución
 - [ ] Tests manuales de flujo completo
@@ -300,7 +305,7 @@ cargo run
 | Fase 5: Bucket Fill + Picker | 2024-11-27 | ✅ |
 | Fase 6: Undo/Redo completo | 2024-11-27 | ✅ |
 | Fase 7: UI Completa | 2024-11-27 | ✅ |
-| Fase 8: Pulido y Efectos | 2024-11-27 | ⏳ (Animaciones ✅) |
+| Fase 8: Pulido y Efectos | 2024-11-27 | ⏳ (Animaciones ✅, Cursor ✅) |
 | Fases 9: Validación + distribución | ⏳ | Siguiente |
 
 ---
