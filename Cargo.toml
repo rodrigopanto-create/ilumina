@@ -16,8 +16,8 @@ egui = "0.27"
 # Image manipulation
 image = { version = "0.24", features = ["png"] }
 
-# Audio (optional, can be commented out for MVP)
-# rodio = "0.18"
+# Audio
+rodio = "0.19"
 
 # Utilities
 thiserror = "1.0"

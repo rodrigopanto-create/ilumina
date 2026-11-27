@@ -1,6 +1,7 @@
 //! Main application state and UI for Ilumina.
 
 use crate::{
+    audio::AudioManager,
     canvas::Canvas,
     history::{HistoryEntry, UndoStack},
     palette::{Palette, PaletteColor},
@@ -29,6 +30,8 @@ pub struct IluminaApp {
     // Cursor state
     cursor_pos: Option<egui::Pos2>,
     cursor_over_canvas: bool,
+    // Audio system
+    audio: AudioManager,
 }
 
 impl IluminaApp {
@@ -60,6 +63,7 @@ impl IluminaApp {
             selected_color_idx: None,
             cursor_pos: None,
             cursor_over_canvas: false,
+            audio: AudioManager::new(),
         }
     }
 
@@ -229,6 +233,7 @@ impl IluminaApp {
                             self.current_color = i;
                             self.selected_color_idx = Some(i);
                             self.color_select_time = 0.15;  // 150ms animation
+                            self.audio.play(crate::audio::SoundEffect::ColorSelect);
                         }
                     }
                 });
@@ -262,6 +267,7 @@ impl IluminaApp {
                             self.current_tool = *tool;
                             self.pressed_button_id = Some(button_id);
                             self.button_press_time = 0.1;
+                            self.audio.play(crate::audio::SoundEffect::ToolChange);
                         }
                     }
                     
@@ -288,6 +294,7 @@ impl IluminaApp {
                         }
                         self.pressed_button_id = Some(undo_button_id.to_string());
                         self.button_press_time = 0.1;
+                        self.audio.play(crate::audio::SoundEffect::Undo);
                     }
                     
                     let can_redo = self.history.can_redo();
@@ -309,6 +316,7 @@ impl IluminaApp {
                         }
                         self.pressed_button_id = Some(redo_button_id.to_string());
                         self.button_press_time = 0.1;
+                        self.audio.play(crate::audio::SoundEffect::ToolChange);
                     }
                     
                     ui.label(format!("{} st.", self.history.size()));
@@ -337,6 +345,7 @@ impl IluminaApp {
                         ));
                         self.pressed_button_id = Some(clear_button_id.to_string());
                         self.button_press_time = 0.1;
+                        self.audio.play(crate::audio::SoundEffect::ToolChange);
                     }
                     
                     // Save button
@@ -349,6 +358,7 @@ impl IluminaApp {
                         self.save_drawing();
                         self.pressed_button_id = Some(save_button_id.to_string());
                         self.button_press_time = 0.1;
+                        self.audio.play(crate::audio::SoundEffect::Save);
                     }
                 });
             });
@@ -517,6 +527,8 @@ impl eframe::App for IluminaApp {
                                         800,
                                         600,
                                     ));
+                                    
+                                    self.audio.play(crate::audio::SoundEffect::FillBucket);
                                 }
                             }
 
