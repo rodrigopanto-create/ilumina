@@ -106,6 +106,11 @@ impl UndoStack {
     pub fn size(&self) -> usize {
         self.past.len()
     }
+
+    /// Get the current state (last in past stack).
+    pub fn current(&self) -> Option<&HistoryEntry> {
+        self.past.back()
+    }
 }
 
 impl Default for UndoStack {

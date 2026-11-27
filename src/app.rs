@@ -112,11 +112,38 @@ impl IluminaApp {
                     ui.separator();
                     
                     // Actions
-                    if ui.button("↶ Undo").clicked() && self.history.can_undo() {
+                    // Undo button
+                    let can_undo = self.history.can_undo();
+                    let undo_button = if can_undo {
+                        egui::Button::new("↶ Undo").fill(egui::Color32::from_rgb(200, 200, 200))
+                    } else {
+                        egui::Button::new("↶ Undo").fill(egui::Color32::from_rgb(80, 80, 80))
+                    };
+                    
+                    if ui.add_sized([80.0, 50.0], undo_button).clicked() && can_undo {
                         if let Some(entry) = self.history.undo() {
                             self.canvas.restore(entry.buffer().to_vec());
                         }
                     }
+                    
+                    // Redo button (new)
+                    let can_redo = self.history.can_redo();
+                    let redo_button = if can_redo {
+                        egui::Button::new("↷ Redo").fill(egui::Color32::from_rgb(200, 200, 200))
+                    } else {
+                        egui::Button::new("↷ Redo").fill(egui::Color32::from_rgb(80, 80, 80))
+                    };
+                    
+                    if ui.add_sized([80.0, 50.0], redo_button).clicked() && can_redo {
+                        self.history.redo();
+                        if let Some(entry) = self.history.current() {
+                            self.canvas.restore(entry.buffer().to_vec());
+                        }
+                    }
+                    
+                    // History indicator
+                    ui.label(format!("History: {} states", self.history.size()));
+                    
                     if ui.button("🗑️ Clear").clicked() {
                         self.canvas.clear();
                         self.history.push(HistoryEntry::new(
@@ -243,6 +270,17 @@ impl eframe::App for IluminaApp {
             if let Some(entry) = self.history.undo() {
                 self.canvas.restore(entry.buffer().to_vec());
                 self.update_texture(ctx);
+            }
+        }
+
+        // Handle keyboard input for redo (Ctrl+Shift+Z)
+        if ctx.input(|i| i.key_pressed(egui::Key::Z) && i.modifiers.ctrl && i.modifiers.shift) {
+            if self.history.can_redo() {
+                self.history.redo();
+                if let Some(entry) = self.history.current() {
+                    self.canvas.restore(entry.buffer().to_vec());
+                    self.update_texture(ctx);
+                }
             }
         }
 
