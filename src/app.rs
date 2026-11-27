@@ -26,6 +26,9 @@ pub struct IluminaApp {
     pressed_button_id: Option<String>,
     color_select_time: f32,
     selected_color_idx: Option<usize>,
+    // Cursor state
+    cursor_pos: Option<egui::Pos2>,
+    cursor_over_canvas: bool,
 }
 
 impl IluminaApp {
@@ -55,6 +58,8 @@ impl IluminaApp {
             pressed_button_id: None,
             color_select_time: 0.0,
             selected_color_idx: None,
+            cursor_pos: None,
+            cursor_over_canvas: false,
         }
     }
 
@@ -136,6 +141,37 @@ impl IluminaApp {
                         ui.add_space(5.0);
                     });
                 });
+        }
+    }
+
+    fn draw_custom_cursor(&self, ctx: &egui::Context) {
+        // Draw custom cursor overlay when over canvas
+        if self.cursor_over_canvas {
+            if let Some(cursor_pos) = self.cursor_pos {
+                // Get brush radius in screen pixels
+                // Canvas is 834 pixels wide on screen (924 - 90), 698 pixels tall
+                // Actual canvas is 800x600
+                let scale_x: f32 = 834.0 / 800.0;
+                let scale_y: f32 = 698.0 / 600.0;
+                
+                // Current brush radius
+                let brush_radius = self.canvas.brush_radius() as f32;
+                let screen_radius = brush_radius * scale_x.max(scale_y);
+                
+                // Draw semi-opaque circle at cursor position
+                let current_color = self.palette[self.current_color % self.palette.len()];
+                let rgba = current_color.to_rgba();
+                
+                // Semi-transparent version (50% opacity)
+                let cursor_color = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], 128);
+                
+                // Draw circle outline with semi-opaque stroke
+                let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("cursor")));
+                painter.circle_stroke(cursor_pos, screen_radius, egui::Stroke::new(2.0_f32, cursor_color));
+                
+                // Draw a small center dot for reference
+                painter.circle_filled(cursor_pos, 2.0_f32, cursor_color);
+            }
         }
     }
 
@@ -417,6 +453,10 @@ impl eframe::App for IluminaApp {
                 // Canvas layout: Left panel (90), Canvas, Right panel (100), Bottom panel (70)
                 // Canvas region: (90, 0) to (924, 698)
                 if pointer_pos.x > 90.0 && pointer_pos.x < 924.0 && pointer_pos.y < 698.0 {
+                    // Update cursor position for custom cursor rendering
+                    self.cursor_pos = Some(pointer_pos);
+                    self.cursor_over_canvas = true;
+                    
                     let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 834.0) as i32;
                     let canvas_y = (pointer_pos.y * 600.0 / 698.0) as i32;
 
@@ -503,12 +543,21 @@ impl eframe::App for IluminaApp {
                             }
                         }
                     }
+                } else {
+                    // Cursor left canvas area
+                    self.cursor_over_canvas = false;
                 }
+            } else {
+                // No pointer position available
+                self.cursor_over_canvas = false;
             }
         });
 
         // Update texture after drawing
         self.update_texture(ctx);
+        
+        // Draw custom cursor overlay
+        self.draw_custom_cursor(ctx);
 
         // Request repaint to keep UI responsive
         ctx.request_repaint();
