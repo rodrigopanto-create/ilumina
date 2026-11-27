@@ -19,6 +19,9 @@ image = { version = "0.24", features = ["png", "jpeg"] }
 # Audio
 rodio = "0.19"
 
+# File dialog picker
+rfd = "0.14"
+
 # Utilities
 thiserror = "1.0"
 
@@ -26,4 +29,3 @@ thiserror = "1.0"
 opt-level = 3
 lto = true
 codegen-units = 1
-

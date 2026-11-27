@@ -39,6 +39,7 @@ pub struct IluminaApp {
     show_import_dialog: bool,
     available_images: Vec<String>,
     current_image_index: usize,
+    pending_folder_pick: bool,
 }
 
 impl IluminaApp {
@@ -104,6 +105,7 @@ impl IluminaApp {
             show_import_dialog: false,
             available_images,
             current_image_index,
+            pending_folder_pick: false,
         }
     }
 
@@ -439,18 +441,14 @@ impl IluminaApp {
                         self.audio.play(crate::audio::SoundEffect::Save);
                     }
                     
-                    // Import button
+                    // Import button - opens folder picker
                     let import_button_id = "btn_import";
                     let import_button = egui::Button::new("📁 IMPORT")
                         .fill(egui::Color32::from_rgb(100, 100, 255))  // Blue
                         .min_size(egui::Vec2::new(100.0, 60.0));
                     
                     if ui.add(import_button).clicked() {
-                        self.show_import_dialog = true;
-                        // Load available images
-                        if let Ok(images) = crate::image_loader::list_images_in_dir(&self.import_folder_path) {
-                            self.available_images = images;
-                        }
+                        self.pending_folder_pick = true;
                         self.pressed_button_id = Some(import_button_id.to_string());
                         self.button_press_time = 0.1;
                         self.audio.play(crate::audio::SoundEffect::ToolChange);
@@ -640,6 +638,30 @@ impl eframe::App for IluminaApp {
             self.save_feedback_time -= dt;
             if self.save_feedback_time <= 0.0 {
                 self.show_save_feedback = false;
+            }
+        }
+
+        // Handle folder picker
+        if self.pending_folder_pick {
+            self.pending_folder_pick = false;
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                if let Ok(images) = crate::image_loader::list_images_in_dir(folder.to_str().unwrap_or("")) {
+                    if !images.is_empty() {
+                        self.import_folder_path = folder.to_str().unwrap_or("imgs").to_string();
+                        self.available_images = images;
+                        self.current_image_index = 0;
+                        // Load first image from new folder
+                        if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&self.available_images[0]) {
+                            self.canvas.load_image(image_buffer);
+                            self.history.push(HistoryEntry::new(
+                                self.canvas.snapshot(),
+                                800,
+                                600,
+                            ));
+                        }
+                        self.audio.play(crate::audio::SoundEffect::ToolChange);
+                    }
+                }
             }
         }
 
