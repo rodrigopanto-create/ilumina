@@ -83,8 +83,8 @@ pub fn flood_fill(
 
 /// Compare two colors with a tolerance threshold.
 fn colors_equal(c1: &[u8; 4], c2: &[u8; 4], tolerance: u8) -> bool {
-    for i in 0..3 {
-        // Compare RGB (ignore alpha for fill purposes)
+    for i in 0..4 {
+        // Compare all channels (including alpha) with tolerance
         let diff = (c1[i] as i16 - c2[i] as i16).abs() as u8;
         if diff > tolerance {
             return false;
