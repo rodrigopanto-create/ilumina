@@ -62,70 +62,93 @@ impl IluminaApp {
     }
 
     fn draw_ui(&mut self, ctx: &egui::Context) {
-        egui::CentralPanel::default()
+        // Top panel: Tools and Actions
+        egui::TopBottomPanel::top("top_panel")
+            .exact_height(70.0)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    // Tools panel (left)
-                    ui.vertical(|ui| {
-                        ui.label("🛠️");
-                        for tool in Tool::ALL {
-                            let response = ui.selectable_value(
-                                &mut self.current_tool,
-                                *tool,
-                                tool.emoji(),
-                            );
-                            if response.clicked() {
-                                // Tool changed feedback
-                            }
-                        }
-                        ui.separator();
-                        if ui.button("↶ Undo").clicked() && self.history.can_undo() {
-                            if let Some(entry) = self.history.undo() {
-                                self.canvas.restore(entry.buffer().to_vec());
-                            }
-                        }
-                        if ui.button("🗑️ Clear").clicked() {
-                            self.canvas.clear();
-                            self.history.push(HistoryEntry::new(
-                                self.canvas.snapshot(),
-                                800,
-                                600,
-                            ));
-                        }
-                        if ui.button("💾 Save").clicked() {
-                            self.save_drawing();
-                        }
-                    });
-
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    ui.heading("🎨 Ilumina");
+                    
                     ui.separator();
-
-                    // Canvas area (center)
-                    ui.vertical(|ui| {
-                        ui.label("🎨 Canvas");
-                        if let Some(texture) = &self.texture {
-                            ui.image(texture);
+                    
+                    // Tools
+                    for tool in Tool::ALL {
+                        let is_selected = self.current_tool == *tool;
+                        let button = if is_selected {
+                            egui::Button::new(format!("{}", tool.emoji())).fill(egui::Color32::from_rgb(100, 150, 255))
                         } else {
-                            ui.label("Loading canvas...");
+                            egui::Button::new(format!("{}", tool.emoji()))
+                        };
+                        if ui.add_sized([50.0, 50.0], button).clicked() {
+                            self.current_tool = *tool;
                         }
-                    });
-
+                    }
+                    
                     ui.separator();
-
-                    // Color palette (right)
-                    ui.vertical(|ui| {
-                        ui.label("🎨");
-                        for (i, _color) in self.palette.iter().enumerate() {
-                            let response = ui.selectable_value(
-                                &mut self.current_color,
-                                i,
-                                format!("{}", i),
-                            );
-                            if response.clicked() {
-                                // Color selected feedback
-                            }
+                    
+                    // Actions
+                    if ui.button("↶ Undo").clicked() && self.history.can_undo() {
+                        if let Some(entry) = self.history.undo() {
+                            self.canvas.restore(entry.buffer().to_vec());
                         }
-                    });
+                    }
+                    if ui.button("🗑️ Clear").clicked() {
+                        self.canvas.clear();
+                        self.history.push(HistoryEntry::new(
+                            self.canvas.snapshot(),
+                            800,
+                            600,
+                        ));
+                    }
+                    if ui.button("💾 Save").clicked() {
+                        self.save_drawing();
+                    }
                 });
+            });
+
+        // Left panel: Color Palette
+        egui::SidePanel::left("color_panel")
+            .exact_width(90.0)
+            .show(ctx, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.heading("🎨");
+                    ui.separator();
+                    
+                    for (i, color) in self.palette.iter().enumerate() {
+                        let is_selected = self.current_color == i;
+                        let rgba = color.to_rgba();
+                        let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
+                        
+                        let size = egui::Vec2::new(60.0, 60.0);
+                        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                        
+                        // Draw color button
+                        let border_color = if is_selected {
+                            egui::Color32::WHITE
+                        } else {
+                            egui::Color32::GRAY
+                        };
+                        let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
+                        
+                        ui.painter().rect_filled(rect, 2.0, color32);
+                        ui.painter().rect_stroke(rect, 2.0, egui::Stroke::new(border_width, border_color));
+                        
+                        if response.clicked() {
+                            self.current_color = i;
+                        }
+                    }
+                });
+            });
+
+        // Central panel: Canvas
+        egui::CentralPanel::default()
+            .show(ctx, |ui| {
+                if let Some(texture) = &self.texture {
+                    ui.image(texture);
+                } else {
+                    ui.label("Loading canvas...");
+                }
             });
     }
 
@@ -198,6 +221,51 @@ impl eframe::App for IluminaApp {
                 self.update_texture(ctx);
             }
         }
+
+        // Handle pointer input (drawing)
+        ctx.input(|input| {
+            if let Some(pointer_pos) = input.pointer.latest_pos() {
+                // Check if pointer is over canvas area
+                // Canvas is in CentralPanel, roughly from (90, 70) to (1024, 768)
+                if pointer_pos.x > 90.0 && pointer_pos.y > 70.0 {
+                    if input.pointer.primary_down() {
+                        let canvas_x = ((pointer_pos.x - 90.0) * 800.0 / 934.0) as i32;
+                        let canvas_y = ((pointer_pos.y - 70.0) * 600.0 / 698.0) as i32;
+
+                        if canvas_x >= 0 && canvas_x < 800 && canvas_y >= 0 && canvas_y < 600 {
+                            let current_color = self.palette[self.current_color % self.palette.len()];
+                            
+                            match self.current_tool {
+                                Tool::Brush => {
+                                    self.canvas.draw_circle(canvas_x, canvas_y, current_color);
+                                    self.last_draw_pos = Some((canvas_x, canvas_y));
+                                }
+                                Tool::Eraser => {
+                                    // Draw white circle to erase
+                                    let white = crate::palette::Palette::WHITE;
+                                    self.canvas.draw_circle(canvas_x, canvas_y, white);
+                                    self.last_draw_pos = Some((canvas_x, canvas_y));
+                                }
+                                _ => {}
+                            }
+                        }
+                    } else {
+                        // Mouse released, save state to history
+                        if self.last_draw_pos.is_some() {
+                            self.history.push(HistoryEntry::new(
+                                self.canvas.snapshot(),
+                                800,
+                                600,
+                            ));
+                            self.last_draw_pos = None;
+                        }
+                    }
+                }
+            }
+        });
+
+        // Update texture after drawing
+        self.update_texture(ctx);
 
         // Request repaint to keep UI responsive
         ctx.request_repaint();

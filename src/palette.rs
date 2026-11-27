@@ -66,6 +66,12 @@ impl Palette {
 
     /// Number of colors in the palette.
     pub const COUNT: usize = 10;
+
+    /// White color constant.
+    pub const WHITE: PaletteColor = PaletteColor::new(0xFF, 0xFF, 0xFF);
+
+    /// Black color constant.
+    pub const BLACK: PaletteColor = PaletteColor::new(0x00, 0x00, 0x00);
 }
 
 #[cfg(test)]
