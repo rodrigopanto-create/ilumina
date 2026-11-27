@@ -1,0 +1,29 @@
+[package]
+name = "ilumina"
+version = "0.1.0"
+edition = "2021"
+authors = ["Copilot <223556219+Copilot@users.noreply.github.com>"]
+
+[[bin]]
+name = "ilumina"
+path = "src/main.rs"
+
+[dependencies]
+# UI Framework
+eframe = "0.27"
+egui = "0.27"
+
+# Image manipulation
+image = { version = "0.24", features = ["png"] }
+
+# Audio (optional, can be commented out for MVP)
+# rodio = "0.18"
+
+# Utilities
+thiserror = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
