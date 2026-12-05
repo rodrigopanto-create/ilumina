@@ -33,7 +33,7 @@ mod web {
         wasm_bindgen_futures::spawn_local(async move {
             let start_result = eframe::WebRunner::new()
                 .start(
-                    "#app",
+                    "app",
                     web_options,
                     Box::new(|_cc| Box::new(crate::IluminaApp::new())),
                 )
