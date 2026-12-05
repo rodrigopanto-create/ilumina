@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ilumina-v2';
+const CACHE_NAME = 'ilumina-v3';
 const ASSETS_TO_CACHE = [
   '/ilumina/',
   '/ilumina/index.html',
@@ -10,16 +10,18 @@ const ASSETS_TO_CACHE = [
 
 // Install event: cache assets
 self.addEventListener('install', event => {
-  console.log('Service Worker instalando...');
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      console.log('Cacheando assets');
-      return cache.addAll(ASSETS_TO_CACHE).catch(err => {
-        console.warn('Algunos assets no se pudieron cachear:', err);
-        // Continuar aunque fallen algunos assets
-        return Promise.resolve();
-      });
-    }).then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await Promise.all(ASSETS_TO_CACHE.map(async asset => {
+        const response = await fetch(new Request(asset, { cache: 'reload' }));
+        if (!response.ok) {
+          throw new Error(`Failed to cache ${asset}: ${response.status}`);
+        }
+        await cache.put(asset, response);
+      }));
+      await self.skipWaiting();
+    })()
   );
 });
 
