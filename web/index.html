@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Ilumina - Aplicación de dibujo para niños 5+ años">
+    <meta name="theme-color" content="#FF6B6B">
+    
+    <title>Ilumina - Dibuja y Pinta</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23FF6B6B' width='192' height='192'/><circle cx='96' cy='96' r='60' fill='%23FFD93D'/></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23FF6B6B' width='192' height='192'/><circle cx='96' cy='96' r='60' fill='%23FFD93D'/></svg>">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app"></div>
+    
+    <noscript>
+        <div class="no-js-warning">
+            <h1>¡Oops! Necesitas JavaScript habilitado</h1>
+            <p>Ilumina requiere JavaScript para funcionar. Por favor, habilítalo en tu navegador.</p>
+        </div>
+    </noscript>
+
+    <!-- WASM loader -->
+    <script type="module">
+        import init from './ilumina.js';
+        
+        async function run() {
+            try {
+                await init();
+            } catch (err) {
+                console.error('Error inicializando Ilumina:', err);
+                document.body.innerHTML += `<div class="error-message">
+                    <h2>Error al cargar la aplicación</h2>
+                    <p>${err.message || 'Intenta recargar la página'}</p>
+                </div>`;
+            }
+        }
+        
+        run();
+        
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').then(reg => {
+                console.log('Service Worker registrado:', reg);
+            }).catch(err => {
+                console.warn('Error registrando Service Worker:', err);
+            });
+        }
+    </script>
+</body>
+</html>

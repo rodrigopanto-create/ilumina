@@ -1,1 +1,31 @@
 /target
+/dist
+/dist_win
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment
+.env
+.env.local
+
+# Node (optional for tooling)
+node_modules/
+package-lock.json
+npm-debug.log
+
+# Build artifacts (keep web files for GitHub Pages)
+*.o
+*.a
+*.so
+*.dylib
+
+# Local development
+.cache/
+*.log
+

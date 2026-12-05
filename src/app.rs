@@ -647,6 +647,7 @@ impl eframe::App for IluminaApp {
         }
 
         // Handle folder picker
+        #[cfg(not(target_arch = "wasm32"))]
         if self.pending_folder_pick {
             self.pending_folder_pick = false;
             if let Some(folder) = rfd::FileDialog::new().pick_folder() {

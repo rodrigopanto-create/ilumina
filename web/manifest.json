@@ -1,0 +1,49 @@
+{
+  "name": "Ilumina - Dibuja y Pinta",
+  "short_name": "Ilumina",
+  "description": "Aplicación de dibujo creada para niños de 5+ años. Colores vivos, herramientas sencillas y diversión garantizada.",
+  "start_url": "/ilumina/",
+  "scope": "/ilumina/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#667eea",
+  "theme_color": "#FF6B6B",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23FF6B6B' width='192' height='192'/><circle cx='96' cy='96' r='60' fill='%23FFD93D'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%23FF6B6B' width='512' height='512'/><circle cx='256' cy='256' r='160' fill='%23FFD93D'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "graphics"],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 720'><rect fill='%23667eea' width='540' height='720'/><text x='270' y='360' font-size='48' text-anchor='middle' fill='white'>Ilumina</text></svg>",
+      "sizes": "540x720",
+      "type": "image/svg+xml",
+      "form_factor": "narrow"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nuevo dibujo",
+      "short_name": "Nuevo",
+      "description": "Crear un nuevo lienzo en blanco",
+      "url": "/ilumina/?action=new",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%2300CC00' width='192' height='192'/><text x='96' y='120' font-size='96' text-anchor='middle' fill='white'>+</text></svg>",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ]
+}
