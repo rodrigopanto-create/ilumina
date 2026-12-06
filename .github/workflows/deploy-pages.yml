@@ -48,6 +48,9 @@ jobs:
         run: wasm-opt -Oz web/ilumina_bg.wasm -o web/ilumina_bg.wasm
         continue-on-error: true
 
+      - name: Copy bundled gallery images
+        run: cp -R imgs web/
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 

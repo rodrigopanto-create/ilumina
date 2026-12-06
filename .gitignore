@@ -24,6 +24,7 @@ npm-debug.log
 *.a
 *.so
 *.dylib
+/web/imgs/
 
 # Local development
 .cache/

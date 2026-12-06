@@ -19,18 +19,8 @@ Ilumina ahora es una **Progressive Web Application** compilada a WebAssembly, li
 ### 1. Compilar WASM
 
 ```bash
-# Instalar el target de WebAssembly
-rustup target add wasm32-unknown-unknown
-
-# Compilar el código Rust a WASM
-cargo build --lib --target wasm32-unknown-unknown --release
-
-# Generar los bindings de JavaScript
-wasm-bindgen \
-  target/wasm32-unknown-unknown/release/ilumina.wasm \
-  --out-dir web \
-  --target web \
-  --no-typescript
+# Compila WASM, genera los bindings y copia la galería a web/imgs/
+./build_wasm.sh
 ```
 
 ### 2. Servir localmente (Dev)
@@ -88,8 +78,10 @@ ilumina/
 │   ├── manifest.json            # Manifest PWA
 │   ├── sw.js                    # Service Worker
 │   ├── ilumina.js               # JavaScript generado por wasm-bindgen
-│   └── ilumina_bg.wasm          # Binario WebAssembly (generado)
+│   ├── ilumina_bg.wasm          # Binario WebAssembly (generado)
+│   └── imgs/                    # Galería copiada por build_wasm.sh
 │
+├── imgs/                         # Imágenes incluidas en la galería
 ├── src/                          # Código Rust
 │   ├── main.rs                  # Binario de escritorio (native)
 │   ├── lib.rs                   # Librería Web (WASM)
@@ -112,6 +104,9 @@ ilumina/
 - **Responsive**: Funciona en móviles, tablets y desktop
 - **Fast**: WASM se ejecuta a velocidad nativa
 - **Manifest**: Información de app personalizada
+- **Galería**: Miniaturas seleccionables y controles anterior/siguiente
+- **Importar**: Permite añadir imágenes PNG/JPG desde el dispositivo
+- **Offline**: Las imágenes incluidas se guardan en la caché del Service Worker
 
 ### 📋 Manifest.json
 
@@ -230,15 +225,13 @@ cargo run --release
 ### Web (PWA en GitHub Pages)
 
 ```bash
-# 1. Desarrollo local
+# 1. Compilar WASM y copiar imágenes de galería
+./build_wasm.sh
+
+# 2. Servir localmente desde la carpeta web
 cd web && python3 -m http.server 8000
 
-# 2. Compilar WASM
-cargo build --lib --target wasm32-unknown-unknown --release
-wasm-bindgen target/wasm32-unknown-unknown/release/ilumina.wasm \
-  --out-dir web --target web
-
-# 3. Push a main (GitHub Actions compila y sube automáticamente)
+# 3. Push a main (GitHub Actions compila y publica automáticamente)
 git push origin main
 ```
 

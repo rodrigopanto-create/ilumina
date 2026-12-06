@@ -9,6 +9,83 @@ use crate::{
 };
 use egui::{ColorImage, TextureHandle};
 
+#[cfg(target_arch = "wasm32")]
+const DEFAULT_GALLERY_IMAGES: &[&str] = &[
+    "Gemini_Generated_Image_tw9nettw9nettw9n.jpeg",
+    "Gemini_Generated_Image_bxh6uebxh6uebxh6.jpeg",
+    "Gemini_Generated_Image_3a2hf43a2hf43a2h.jpeg",
+    "Gemini_Generated_Image_au1keyau1keyau1k.jpeg",
+    "Gemini_Generated_Image_3ghuvc3ghuvc3ghu.jpeg",
+    "Gemini_Generated_Image_s3wuf3s3wuf3s3wu.jpeg",
+];
+
+enum GallerySource {
+    #[cfg(not(target_arch = "wasm32"))]
+    Path(String),
+    #[cfg(target_arch = "wasm32")]
+    Bytes(Vec<u8>),
+}
+
+struct GalleryImage {
+    name: String,
+    source: GallerySource,
+    thumbnail_rgba: Vec<u8>,
+    thumbnail_texture: Option<TextureHandle>,
+}
+
+impl GalleryImage {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn from_path(path: String) -> Result<Self, crate::image_loader::ImageError> {
+        let bytes = std::fs::read(&path).map_err(|_| crate::image_loader::ImageError::FileNotFound)?;
+        let name = std::path::Path::new(&path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("image")
+            .to_string();
+        let thumbnail_rgba = crate::image_loader::create_thumbnail(&bytes)?;
+
+        Ok(Self {
+            name,
+            source: GallerySource::Path(path),
+            thumbnail_rgba,
+            thumbnail_texture: None,
+        })
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn from_bytes(
+        name: String,
+        bytes: Vec<u8>,
+    ) -> Result<Self, crate::image_loader::ImageError> {
+        let thumbnail_rgba = crate::image_loader::create_thumbnail(&bytes)?;
+
+        Ok(Self {
+            name,
+            source: GallerySource::Bytes(bytes),
+            thumbnail_rgba,
+            thumbnail_texture: None,
+        })
+    }
+
+    fn load_canvas_buffer(&self) -> Result<Vec<u8>, crate::image_loader::ImageError> {
+        match &self.source {
+            #[cfg(not(target_arch = "wasm32"))]
+            GallerySource::Path(path) => crate::image_loader::load_and_scale_to_canvas(path),
+            #[cfg(target_arch = "wasm32")]
+            GallerySource::Bytes(bytes) => {
+                crate::image_loader::load_and_scale_bytes_to_canvas(bytes)
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+enum PendingWebImage {
+    Bundled(Result<GalleryImage, String>),
+    Imported(Result<GalleryImage, String>),
+    GalleryFinished,
+}
+
 /// Main application state.
 pub struct IluminaApp {
     canvas: Canvas,
@@ -35,10 +112,14 @@ pub struct IluminaApp {
     // Audio system
     audio: AudioManager,
     // Image carousel state
-    import_folder_path: String,
-    show_import_dialog: bool,
-    available_images: Vec<String>,
+    available_images: Vec<GalleryImage>,
     current_image_index: usize,
+    gallery_loading: bool,
+    gallery_error: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    pending_web_images:
+        std::rc::Rc<std::cell::RefCell<Vec<PendingWebImage>>>,
+    #[cfg(not(target_arch = "wasm32"))]
     pending_folder_pick: bool,
 }
 
@@ -54,10 +135,19 @@ impl IluminaApp {
             600,
         ));
 
-        // Load available images from the imgs folder
-        let mut available_images = Vec::new();
-        if let Ok(images) = crate::image_loader::list_images_in_dir("imgs") {
-            available_images = images;
+        #[allow(unused_mut)]
+        let mut available_images: Vec<GalleryImage> = Vec::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        match crate::image_loader::list_images_in_dir("imgs") {
+            Ok(paths) => {
+                for path in paths {
+                    match GalleryImage::from_path(path) {
+                        Ok(image) => available_images.push(image),
+                        Err(error) => eprintln!("Failed to prepare gallery image: {error}"),
+                    }
+                }
+            }
+            Err(error) => eprintln!("Failed to read the image gallery: {error}"),
         }
 
         // Pick a random image to load initially (if available)
@@ -73,8 +163,12 @@ impl IluminaApp {
             let random_idx = (hasher.finish() as usize) % available_images.len();
             
             // Load the random image
-            if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&available_images[random_idx]) {
-                canvas.load_image(image_buffer);
+            match available_images[random_idx].load_canvas_buffer() {
+                Ok(image_buffer) => canvas.load_image(image_buffer),
+                Err(error) => eprintln!(
+                    "Failed to load initial gallery image {}: {error}",
+                    available_images[random_idx].name
+                ),
             }
             
             random_idx
@@ -82,7 +176,8 @@ impl IluminaApp {
             0
         };
 
-        Self {
+        #[allow(unused_mut)]
+        let mut app = Self {
             canvas,
             history,
             palette: Palette::COLORS.to_vec(),
@@ -101,11 +196,133 @@ impl IluminaApp {
             cursor_over_canvas: false,
             canvas_screen_rect: None,
             audio: AudioManager::new(),
-            import_folder_path: "imgs".to_string(),
-            show_import_dialog: false,
             available_images,
             current_image_index,
+            gallery_loading: cfg!(target_arch = "wasm32"),
+            gallery_error: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_web_images: std::rc::Rc::new(std::cell::RefCell::new(Vec::new())),
+            #[cfg(not(target_arch = "wasm32"))]
             pending_folder_pick: false,
+        };
+
+        #[cfg(target_arch = "wasm32")]
+        app.load_bundled_gallery();
+
+        app
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn load_bundled_gallery(&self) {
+        let pending_images = self.pending_web_images.clone();
+
+        wasm_bindgen_futures::spawn_local(async move {
+            for filename in DEFAULT_GALLERY_IMAGES {
+                let result = async {
+                    let response = gloo_net::http::Request::get(&format!("imgs/{filename}"))
+                        .send()
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    if !response.ok() {
+                        return Err(format!(
+                            "Could not load {filename}: HTTP {}",
+                            response.status()
+                        ));
+                    }
+
+                    let bytes = response
+                        .binary()
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    GalleryImage::from_bytes((*filename).to_string(), bytes)
+                        .map_err(|error| format!("{filename}: {error}"))
+                }
+                .await;
+
+                pending_images
+                    .borrow_mut()
+                    .push(PendingWebImage::Bundled(result));
+            }
+
+            pending_images
+                .borrow_mut()
+                .push(PendingWebImage::GalleryFinished);
+        });
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn open_browser_image_picker(&self) {
+        let pending_images = self.pending_web_images.clone();
+
+        wasm_bindgen_futures::spawn_local(async move {
+            let files = rfd::AsyncFileDialog::new()
+                .set_title("Import images")
+                .add_filter("Images", &["png", "jpg", "jpeg"])
+                .pick_files()
+                .await;
+
+            if let Some(files) = files {
+                for file in files {
+                    let name = file.file_name();
+                    let result = GalleryImage::from_bytes(name.clone(), file.read().await)
+                        .map_err(|error| format!("{name}: {error}"));
+                    pending_images
+                        .borrow_mut()
+                        .push(PendingWebImage::Imported(result));
+                }
+            }
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn request_image_import(&mut self) {
+        self.pending_folder_pick = true;
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn request_image_import(&self) {
+        self.open_browser_image_picker();
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn receive_web_images(&mut self) {
+        let pending = std::mem::take(&mut *self.pending_web_images.borrow_mut());
+        let had_images = !self.available_images.is_empty();
+        let mut first_imported_index = None;
+
+        for message in pending {
+            match message {
+                PendingWebImage::Bundled(Ok(image)) => self.available_images.push(image),
+                PendingWebImage::Imported(Ok(image)) => {
+                    self.available_images.push(image);
+                    first_imported_index.get_or_insert(self.available_images.len() - 1);
+                }
+                PendingWebImage::Bundled(Err(error))
+                | PendingWebImage::Imported(Err(error)) => self.gallery_error = Some(error),
+                PendingWebImage::GalleryFinished => self.gallery_loading = false,
+            }
+        }
+
+        if let Some(index) = first_imported_index {
+            self.load_carousel_image(index);
+        } else if !had_images && !self.available_images.is_empty() {
+            self.load_carousel_image(0);
+        }
+    }
+
+    fn update_gallery_thumbnails(&mut self, ctx: &egui::Context) {
+        for (index, image) in self.available_images.iter_mut().enumerate() {
+            if image.thumbnail_texture.is_none() {
+                let color_image = ColorImage::from_rgba_unmultiplied(
+                    crate::image_loader::THUMBNAIL_SIZE,
+                    &image.thumbnail_rgba,
+                );
+                image.thumbnail_texture = Some(ctx.load_texture(
+                    format!("gallery_thumbnail_{index}"),
+                    color_image,
+                    Default::default(),
+                ));
+            }
         }
     }
 
@@ -233,6 +450,86 @@ impl IluminaApp {
     }
 
     fn draw_ui(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("image_carousel_panel")
+            .exact_height(84.0)
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.label("IMAGES");
+
+                    let has_images = !self.available_images.is_empty();
+                    if ui
+                        .add_enabled(
+                            has_images,
+                            egui::Button::new("◀").min_size(egui::Vec2::new(36.0, 52.0)),
+                        )
+                        .clicked()
+                    {
+                        self.prev_carousel_image();
+                    }
+
+                    if ui
+                        .add_enabled(
+                            has_images,
+                            egui::Button::new("▶").min_size(egui::Vec2::new(36.0, 52.0)),
+                        )
+                        .clicked()
+                    {
+                        self.next_carousel_image();
+                    }
+
+                    if has_images {
+                        ui.label(format!(
+                            "{}/{}",
+                            self.current_image_index + 1,
+                            self.available_images.len()
+                        ));
+
+                        egui::ScrollArea::horizontal()
+                            .id_source("image_thumbnails")
+                            .max_width((ui.available_width() - 100.0).max(0.0))
+                            .max_height(66.0)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    for index in 0..self.available_images.len() {
+                                        let (name, texture_id, selected) = {
+                                            let image = &self.available_images[index];
+                                            (
+                                                image.name.clone(),
+                                                image.thumbnail_texture.as_ref().map(TextureHandle::id),
+                                                index == self.current_image_index,
+                                            )
+                                        };
+
+                                        if let Some(texture_id) = texture_id {
+                                            let response = ui.add(
+                                                egui::ImageButton::new((
+                                                    texture_id,
+                                                    egui::vec2(
+                                                        crate::image_loader::THUMBNAIL_SIZE[0] as f32,
+                                                        crate::image_loader::THUMBNAIL_SIZE[1] as f32,
+                                                    ),
+                                                ))
+                                                .selected(selected),
+                                            );
+                                            if response.on_hover_text(name).clicked() {
+                                                self.load_carousel_image(index);
+                                            }
+                                        }
+                                    }
+                                });
+                            });
+                    } else if self.gallery_loading {
+                        ui.label("Loading images...");
+                    } else {
+                        ui.label("Import images to start");
+                    }
+
+                    if let Some(error) = &self.gallery_error {
+                        ui.label("⚠").on_hover_text(error);
+                    }
+                });
+            });
+
         // Left panel: Color Palette
         egui::SidePanel::left("color_panel")
             .exact_width(90.0)
@@ -380,32 +677,6 @@ impl IluminaApp {
                     
                     ui.label(format!("{} st.", self.history.size()));
                     
-                    // Image Carousel Controls
-                    if !self.available_images.is_empty() {
-                        ui.separator();
-                        ui.label("IMAGES");
-                        
-                        // Previous button
-                        let prev_button = egui::Button::new("◀")
-                            .fill(egui::Color32::from_rgb(150, 150, 255))  // Light blue
-                            .min_size(egui::Vec2::new(50.0, 50.0));
-                        
-                        if ui.add(prev_button).clicked() {
-                            self.prev_carousel_image();
-                        }
-                        
-                        // Current image counter
-                        ui.label(format!("{}/{}", self.current_image_index + 1, self.available_images.len()));
-                        
-                        // Next button
-                        let next_button = egui::Button::new("▶")
-                            .fill(egui::Color32::from_rgb(150, 150, 255))  // Light blue
-                            .min_size(egui::Vec2::new(50.0, 50.0));
-                        
-                        if ui.add(next_button).clicked() {
-                            self.next_carousel_image();
-                        }
-                    }
                 });
             });
 
@@ -453,7 +724,7 @@ impl IluminaApp {
                         .min_size(egui::Vec2::new(100.0, 60.0));
                     
                     if ui.add(import_button).clicked() {
-                        self.pending_folder_pick = true;
+                        self.request_image_import();
                         self.pressed_button_id = Some(import_button_id.to_string());
                         self.button_press_time = 0.1;
                         self.audio.play(crate::audio::SoundEffect::ToolChange);
@@ -515,16 +786,22 @@ impl IluminaApp {
     }
 
     fn load_carousel_image(&mut self, index: usize) {
-        if index < self.available_images.len() {
-            if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&self.available_images[index]) {
-                self.canvas.load_image(image_buffer);
-                self.current_image_index = index;
-                self.history.push(HistoryEntry::new(
-                    self.canvas.snapshot(),
-                    800,
-                    600,
-                ));
-                self.audio.play(crate::audio::SoundEffect::ColorSelect);
+        if let Some(image) = self.available_images.get(index) {
+            match image.load_canvas_buffer() {
+                Ok(image_buffer) => {
+                    self.canvas.load_image(image_buffer);
+                    self.current_image_index = index;
+                    self.gallery_error = None;
+                    self.history.push(HistoryEntry::new(
+                        self.canvas.snapshot(),
+                        800,
+                        600,
+                    ));
+                    self.audio.play(crate::audio::SoundEffect::ColorSelect);
+                }
+                Err(error) => {
+                    self.gallery_error = Some(format!("{}: {error}", image.name));
+                }
             }
         }
     }
@@ -547,77 +824,6 @@ impl IluminaApp {
         }
     }
 
-    fn draw_import_dialog(&mut self, ctx: &egui::Context) {
-        // Show import selection dialog
-        if self.show_import_dialog && !self.available_images.is_empty() {
-            let screen_rect = ctx.screen_rect();
-            let popup_width = 500.0;
-            let popup_height = 400.0;
-            let popup_x = (screen_rect.width() - popup_width) / 2.0;
-            let popup_y = (screen_rect.height() - popup_height) / 2.0;
-            
-            let mut open = self.show_import_dialog;
-            egui::Window::new("LOAD IMAGE")
-                .open(&mut open)
-                .movable(false)
-                .collapsible(false)
-                .resizable(false)
-                .fixed_pos(egui::Pos2::new(popup_x, popup_y))
-                .fixed_size(egui::Vec2::new(popup_width, popup_height))
-                .show(ctx, |ui| {
-                    ui.vertical(|ui| {
-                        ui.heading("Pick an image:");
-                        ui.separator();
-                        
-                        // Show available images in a scrollable area
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false; 2])
-                            .show(ui, |ui| {
-                                for image_path in &self.available_images.clone() {
-                                    let filename = std::path::Path::new(image_path)
-                                        .file_name()
-                                        .and_then(|n| n.to_str())
-                                        .unwrap_or("Unknown");
-                                    
-                                    if ui.button(format!("🖼️  {}", filename))
-                                        .on_hover_text(image_path)
-                                        .clicked()
-                                    {
-                                        // Load the image
-                                        match crate::image_loader::load_and_scale_to_canvas(image_path) {
-                                            Ok(image_buffer) => {
-                                                self.canvas.load_image(image_buffer);
-                                                self.history.push(HistoryEntry::new(
-                                                    self.canvas.snapshot(),
-                                                    800,
-                                                    600,
-                                                ));
-                                                self.show_import_dialog = false;
-                                                self.audio.play(crate::audio::SoundEffect::ColorSelect);
-                                            }
-                                            Err(_e) => {
-                                                eprintln!("Failed to load image: {}", image_path);
-                                            }
-                                        }
-                                    }
-                                }
-                            });
-                        
-                        ui.separator();
-                        
-                        // Cancel button
-                        if ui.button("CANCEL")
-                            .on_hover_text("Close without loading")
-                            .clicked()
-                        {
-                            self.show_import_dialog = false;
-                        }
-                    });
-                });
-            
-            self.show_import_dialog = open;
-        }
-    }
 }
 
 impl Default for IluminaApp {
@@ -629,6 +835,10 @@ impl Default for IluminaApp {
 impl eframe::App for IluminaApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let dt = ctx.input(|i| i.unstable_dt).min(0.016); // ~60 FPS
+
+        #[cfg(target_arch = "wasm32")]
+        self.receive_web_images();
+        self.update_gallery_thumbnails(ctx);
         
         // Update animations
         self.update_animations(dt);
@@ -653,18 +863,19 @@ impl eframe::App for IluminaApp {
             if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                 if let Ok(images) = crate::image_loader::list_images_in_dir(folder.to_str().unwrap_or("")) {
                     if !images.is_empty() {
-                        self.import_folder_path = folder.to_str().unwrap_or("imgs").to_string();
-                        self.available_images = images;
+                        self.available_images = images
+                            .into_iter()
+                            .filter_map(|path| match GalleryImage::from_path(path) {
+                                Ok(image) => Some(image),
+                                Err(error) => {
+                                    eprintln!("Failed to prepare imported image: {error}");
+                                    None
+                                }
+                            })
+                            .collect();
                         self.current_image_index = 0;
-                        // Load first image from new folder
-                        if let Ok(image_buffer) = crate::image_loader::load_and_scale_to_canvas(&self.available_images[0]) {
-                            self.canvas.load_image(image_buffer);
-                            self.history.push(HistoryEntry::new(
-                                self.canvas.snapshot(),
-                                800,
-                                600,
-                            ));
-                        }
+                        self.update_gallery_thumbnails(ctx);
+                        self.load_carousel_image(0);
                         self.audio.play(crate::audio::SoundEffect::ToolChange);
                     }
                 }
@@ -676,9 +887,6 @@ impl eframe::App for IluminaApp {
 
         // Draw save feedback popup
         self.draw_save_feedback(ctx);
-
-        // Draw import dialog
-        self.draw_import_dialog(ctx);
 
         // Handle keyboard input for undo
         if ctx.input(|i| i.key_pressed(egui::Key::Z) && i.modifiers.ctrl) {

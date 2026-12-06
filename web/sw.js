@@ -1,12 +1,19 @@
-const CACHE_NAME = 'ilumina-v3';
+const CACHE_NAME = 'ilumina-v5';
+const BASE_PATH = new URL('./', self.location.href).pathname;
 const ASSETS_TO_CACHE = [
-  '/ilumina/',
-  '/ilumina/index.html',
-  '/ilumina/style.css',
-  '/ilumina/manifest.json',
-  '/ilumina/ilumina.js',
-  '/ilumina/ilumina_bg.wasm',
-];
+  '',
+  'index.html',
+  'style.css',
+  'manifest.json',
+  'ilumina.js',
+  'ilumina_bg.wasm',
+  'imgs/Gemini_Generated_Image_tw9nettw9nettw9n.jpeg',
+  'imgs/Gemini_Generated_Image_bxh6uebxh6uebxh6.jpeg',
+  'imgs/Gemini_Generated_Image_3a2hf43a2hf43a2h.jpeg',
+  'imgs/Gemini_Generated_Image_au1keyau1keyau1k.jpeg',
+  'imgs/Gemini_Generated_Image_3ghuvc3ghuvc3ghu.jpeg',
+  'imgs/Gemini_Generated_Image_s3wuf3s3wuf3s3wu.jpeg',
+].map(asset => `${BASE_PATH}${asset}`);
 
 // Install event: cache assets
 self.addEventListener('install', event => {

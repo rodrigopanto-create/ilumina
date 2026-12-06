@@ -32,6 +32,10 @@ wasm-bindgen \
   --target web \
   --no-typescript
 
+# Copy the bundled gallery for local PWA testing and deployment.
+rm -rf web/imgs
+cp -R imgs web/
+
 # Optimize WASM if wasm-opt is available
 if command -v wasm-opt &> /dev/null; then
     echo "Optimizing WASM binary..."
