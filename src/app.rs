@@ -10,6 +10,9 @@ use crate::{
 use egui::{ColorImage, TextureHandle};
 
 #[cfg(target_arch = "wasm32")]
+use wasm_bindgen::JsCast;
+
+#[cfg(target_arch = "wasm32")]
 const DEFAULT_GALLERY_IMAGES: &[&str] = &[
     "Gemini_Generated_Image_tw9nettw9nettw9n.jpeg",
     "Gemini_Generated_Image_bxh6uebxh6uebxh6.jpeg",
@@ -98,6 +101,7 @@ pub struct IluminaApp {
     last_draw_pos: Option<(i32, i32)>,
     show_save_feedback: bool,
     save_feedback_time: f32,
+    #[cfg(not(target_arch = "wasm32"))]
     outputs_dir_created: bool,
     // Animation state
     button_press_time: f32,
@@ -187,6 +191,7 @@ impl IluminaApp {
             last_draw_pos: None,
             show_save_feedback: false,
             save_feedback_time: 0.0,
+            #[cfg(not(target_arch = "wasm32"))]
             outputs_dir_created: false,
             button_press_time: 0.0,
             pressed_button_id: None,
@@ -399,8 +404,16 @@ impl IluminaApp {
                 .show(ctx, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.add_space(10.0);
-                        ui.heading("✓ Saved!");
-                        ui.label("Your drawing was saved successfully");
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            ui.heading("✓ Saved!");
+                            ui.label("Your drawing was saved successfully");
+                        }
+                        #[cfg(target_arch = "wasm32")]
+                        {
+                            ui.heading("✓ Download started");
+                            ui.label("Check your browser downloads");
+                        }
                         ui.add_space(5.0);
                     });
                 });
@@ -451,7 +464,7 @@ impl IluminaApp {
 
     fn draw_ui(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("image_carousel_panel")
-            .exact_height(84.0)
+            .exact_height(60.0)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.label("IMAGES");
@@ -460,7 +473,7 @@ impl IluminaApp {
                     if ui
                         .add_enabled(
                             has_images,
-                            egui::Button::new("◀").min_size(egui::Vec2::new(36.0, 52.0)),
+                            egui::Button::new("◀").min_size(egui::Vec2::new(32.0, 40.0)),
                         )
                         .clicked()
                     {
@@ -470,7 +483,7 @@ impl IluminaApp {
                     if ui
                         .add_enabled(
                             has_images,
-                            egui::Button::new("▶").min_size(egui::Vec2::new(36.0, 52.0)),
+                            egui::Button::new("▶").min_size(egui::Vec2::new(32.0, 40.0)),
                         )
                         .clicked()
                     {
@@ -487,7 +500,7 @@ impl IluminaApp {
                         egui::ScrollArea::horizontal()
                             .id_source("image_thumbnails")
                             .max_width((ui.available_width() - 100.0).max(0.0))
-                            .max_height(66.0)
+                            .max_height(44.0)
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     for index in 0..self.available_images.len() {
@@ -532,65 +545,68 @@ impl IluminaApp {
 
         // Left panel: Color Palette
         egui::SidePanel::left("color_panel")
-            .exact_width(90.0)
+            .exact_width(108.0)
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.heading("C");
                     ui.separator();
-                    
+
                     egui::ScrollArea::vertical()
                         .auto_shrink([false; 2])
                         .show(ui, |ui| {
-                            ui.vertical_centered(|ui| {
-                                for (i, color) in self.palette.iter().enumerate() {
-                                    let is_selected = self.current_color == i;
-                                    let rgba = color.to_rgba();
-                                    let color32 = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
-                                    
-                                    let size = egui::Vec2::new(45.0, 45.0);
-                                    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-                                    
-                                    // Calculate animation scale
-                                    let scale = if let Some(selected_idx) = self.selected_color_idx {
-                                        if selected_idx == i && self.color_select_time > 0.0 {
-                                            // Ease-out scale: starts at 0.9, returns to 1.0
-                                            let progress = 1.0 - (self.color_select_time / 0.15);  // normalize 0..1
-                                            0.9 + (progress * 0.1)  // 0.9 -> 1.0
+                            egui::Grid::new("palette_grid")
+                                .num_columns(2)
+                                .spacing(egui::vec2(4.0, 4.0))
+                                .show(ui, |ui| {
+                                    for (i, color) in self.palette.iter().enumerate() {
+                                        let is_selected = self.current_color == i;
+                                        let rgba = color.to_rgba();
+                                        let color32 = egui::Color32::from_rgba_unmultiplied(
+                                            rgba[0], rgba[1], rgba[2], rgba[3],
+                                        );
+                                        let (rect, response) = ui.allocate_exact_size(
+                                            egui::Vec2::splat(40.0),
+                                            egui::Sense::click(),
+                                        );
+
+                                        let scale = if self.selected_color_idx == Some(i)
+                                            && self.color_select_time > 0.0
+                                        {
+                                            let progress = 1.0 - self.color_select_time / 0.15;
+                                            0.9 + progress * 0.1
                                         } else {
                                             1.0
+                                        };
+                                        let border_color = if is_selected {
+                                            egui::Color32::WHITE
+                                        } else {
+                                            egui::Color32::GRAY
+                                        };
+                                        let border_width =
+                                            if is_selected { 4.0_f32 } else { 1.0_f32 };
+                                        let scaled_rect = egui::Rect::from_center_size(
+                                            rect.center(), rect.size() * scale,
+                                        );
+
+                                        ui.painter().rect_filled(scaled_rect, 4.0, color32);
+                                        ui.painter().rect_stroke(
+                                            scaled_rect,
+                                            4.0,
+                                            egui::Stroke::new(border_width, border_color),
+                                        );
+
+                                        if response.clicked() {
+                                            self.current_color = i;
+                                            self.selected_color_idx = Some(i);
+                                            self.color_select_time = 0.15;
+                                            self.audio.play(crate::audio::SoundEffect::ColorSelect);
                                         }
-                                    } else {
-                                        1.0
-                                    };
-                                    
-                                    // Draw color button with selection indicator
-                                    let border_color = if is_selected {
-                                        egui::Color32::WHITE
-                                    } else {
-                                        egui::Color32::GRAY
-                                    };
-                                    let border_width = if is_selected { 4.0_f32 } else { 1.0_f32 };
-                                    
-                                    // Apply scale transform
-                                    let center = rect.center();
-                                    let scaled_rect = if scale != 1.0 {
-                                        let scaled_size = rect.size() * scale;
-                                        egui::Rect::from_center_size(center, scaled_size)
-                                    } else {
-                                        rect
-                                    };
-                                    
-                                    ui.painter().rect_filled(scaled_rect, 4.0, color32);
-                                    ui.painter().rect_stroke(scaled_rect, 4.0, egui::Stroke::new(border_width, border_color));
-                                    
-                                    if response.clicked() {
-                                        self.current_color = i;
-                                        self.selected_color_idx = Some(i);
-                                        self.color_select_time = 0.15;  // 150ms animation
-                                        self.audio.play(crate::audio::SoundEffect::ColorSelect);
+
+                                        if i % 2 == 1 {
+                                            ui.end_row();
+                                        }
                                     }
-                                }
-                            });
+                                });
                         });
                 });
             });
@@ -737,8 +753,16 @@ impl IluminaApp {
             .show(ctx, |ui| {
                 if let Some(texture) = &self.texture {
                     // Get the exact position and size of the canvas on screen
+                    let original_size = egui::vec2(
+                        texture.size()[0] as f32,
+                        texture.size()[1] as f32,
+                    );
+                    let available = ui.available_size().max(egui::Vec2::ZERO);
+                    let scale = (available.x / original_size.x)
+                        .min(available.y / original_size.y)
+                        .min(1.0);
                     let (rect, _response) = ui.allocate_exact_size(
-                        egui::Vec2::new(texture.size()[0] as f32, texture.size()[1] as f32),
+                        original_size * scale,
                         egui::Sense::click()
                     );
                     ui.painter().image(
@@ -756,33 +780,94 @@ impl IluminaApp {
     }
 
     fn save_drawing(&mut self) {
-        // Create outputs directory if it doesn't exist
+        #[cfg(target_arch = "wasm32")]
+        let result = self.save_drawing_to_browser();
+        #[cfg(not(target_arch = "wasm32"))]
+        let result = self.save_drawing_to_file();
+
+        match result {
+            Ok(()) => {
+                self.gallery_error = None;
+                self.show_save_feedback = true;
+                self.save_feedback_time = 1.0;
+            }
+            Err(error) => {
+                self.gallery_error = Some(format!("Could not save drawing: {error}"));
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn save_drawing_to_file(&mut self) -> Result<(), String> {
         if !self.outputs_dir_created {
-            let _ = std::fs::create_dir_all("outputs");
+            std::fs::create_dir_all("outputs").map_err(|error| error.to_string())?;
             self.outputs_dir_created = true;
         }
 
-        // Generate filename with timestamp
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+            .map_err(|error| error.to_string())?
+            .as_secs();
+        let filename = format!("outputs/ilumina_{timestamp}.png");
+        let (width, height) = self.canvas.dimensions();
 
-        let filename = format!("outputs/ilumina_{}.png", timestamp);
-        let (w, h) = self.canvas.dimensions();
-
-        if let Err(e) = image::save_buffer(
+        image::save_buffer(
             &filename,
             self.canvas.buffer(),
-            w as u32,
-            h as u32,
+            width as u32,
+            height as u32,
             image::ColorType::Rgba8,
-        ) {
-            eprintln!("Failed to save drawing: {}", e);
-        } else {
-            self.show_save_feedback = true;
-            self.save_feedback_time = 1.0;
-        }
+        )
+        .map_err(|error| error.to_string())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn save_drawing_to_browser(&self) -> Result<(), String> {
+        let (width, height) = self.canvas.dimensions();
+        let image = image::RgbaImage::from_raw(
+            width as u32,
+            height as u32,
+            self.canvas.buffer().to_vec(),
+        )
+        .ok_or_else(|| "Canvas pixel buffer has invalid dimensions".to_string())?;
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .map_err(|error| error.to_string())?;
+
+        let bytes = js_sys::Uint8Array::from(png.get_ref().as_slice());
+        let parts = js_sys::Array::new();
+        parts.push(&bytes);
+        let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)
+            .map_err(|error| format!("{error:?}"))?;
+        let url = web_sys::Url::create_object_url_with_blob(&blob)
+            .map_err(|error| format!("{error:?}"))?;
+
+        let result = (|| {
+            let document = web_sys::window()
+                .and_then(|window| window.document())
+                .ok_or_else(|| "Browser document is unavailable".to_string())?;
+            let body = document
+                .body()
+                .ok_or_else(|| "Browser document body is unavailable".to_string())?;
+            let anchor = document
+                .create_element("a")
+                .map_err(|error| format!("{error:?}"))?
+                .dyn_into::<web_sys::HtmlAnchorElement>()
+                .map_err(|error| format!("{error:?}"))?;
+            anchor.set_href(&url);
+            anchor.set_download(&format!("ilumina_{}.png", js_sys::Date::now() as u64));
+            body.append_child(&anchor)
+                .map_err(|error| format!("{error:?}"))?;
+            anchor.click();
+            body.remove_child(&anchor)
+                .map_err(|error| format!("{error:?}"))?;
+            Ok(())
+        })();
+
+        let revoke_result = web_sys::Url::revoke_object_url(&url)
+            .map_err(|error| format!("{error:?}"));
+        result.and(revoke_result)
     }
 
     fn load_carousel_image(&mut self, index: usize) {

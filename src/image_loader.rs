@@ -9,7 +9,7 @@ use std::path::Path;
 /// Result type for image operations
 pub type ImageResult<T> = Result<T, ImageError>;
 
-pub const THUMBNAIL_SIZE: [usize; 2] = [96, 54];
+pub const THUMBNAIL_SIZE: [usize; 2] = [72, 40];
 
 /// Errors that can occur during image loading
 #[derive(Debug, Clone)]
@@ -177,8 +177,8 @@ mod tests {
             &thumbnail[offset..offset + 4]
         };
 
-        assert_eq!(pixel(48, 0), &[255, 255, 255, 255]);
-        assert_eq!(pixel(48, 3), &[12, 34, 56, 255]);
+        assert_eq!(pixel(36, 1), &[255, 255, 255, 255]);
+        assert_eq!(pixel(36, 2), &[12, 34, 56, 255]);
     }
 
     #[test]

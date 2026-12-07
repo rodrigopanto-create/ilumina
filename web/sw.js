@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ilumina-v5';
+const CACHE_NAME = 'ilumina-v6';
 const BASE_PATH = new URL('./', self.location.href).pathname;
 const ASSETS_TO_CACHE = [
   '',

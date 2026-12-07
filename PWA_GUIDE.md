@@ -106,6 +106,7 @@ ilumina/
 - **Manifest**: Información de app personalizada
 - **Galería**: Miniaturas seleccionables y controles anterior/siguiente
 - **Importar**: Permite añadir imágenes PNG/JPG desde el dispositivo
+- **Guardar**: Descarga el dibujo como archivo PNG mediante el navegador
 - **Offline**: Las imágenes incluidas se guardan en la caché del Service Worker
 
 ### 📋 Manifest.json
